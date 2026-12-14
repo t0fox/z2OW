@@ -66,17 +66,18 @@ const STRATEGY_TABS = [
   // Крайние две — наблюдение и настройка, между ними логично лежит измерение.
   { id: "testing", route: "testing", label: "Тестирование",
     hint: "Сравнить стратегии и применить подтверждённый результат. Замок перейдёт только к лучшей стратегии." },
-  { id: "pick",   route: "pick",       label: "Подбор по домену",
+  { id: "pick",   route: "pick",       label: "Подбор по домену", compact: "Подбор",
     hint: "Замерить, какая строка параметров пробивает конкретный домен" },
-  { id: "config", route: "strategies", label: "Свои стратегии",
+  { id: "config", route: "strategies", label: "Свои стратегии", compact: "Свои",
     hint: "Задать свою строку параметров вместо подбора — для целого пула" },
 ];
 
 export function strategiesShell(activeId, bodyHtml) {
   const tabs = STRATEGY_TABS.map(t => `
     <a href="#/${t.route}" class="strat-tab${t.id === activeId ? " active" : ""}"
-       role="tab" aria-selected="${t.id === activeId}" title="${escapeHtml(t.hint)}">
-      ${escapeHtml(t.label)}
+       role="tab" aria-selected="${t.id === activeId}"
+       aria-label="${escapeHtml(t.label)}" title="${escapeHtml(t.hint)}">
+      ${t.compact ? `<span class="strat-full">${escapeHtml(t.label)}</span><span class="strat-compact">${escapeHtml(t.compact)}</span>` : escapeHtml(t.label)}
     </a>`).join("");
   const active = STRATEGY_TABS.find(t => t.id === activeId) || STRATEGY_TABS[0];
   return `

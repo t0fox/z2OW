@@ -1683,6 +1683,12 @@ html:not(.motion-ready) .sg-closed .sg-toggle .icon { transform: rotate(-90deg);
   transition: color var(--dur-micro) var(--spring-smooth),
               border-color var(--dur-micro) var(--spring-smooth);
 }
+.strat-compact { display: none; }
+@media (max-width: 560px) {
+  .strat-tab .strat-full { display: none; }
+  .strat-tab .strat-compact { display: inline; }
+  .strat-tabs .strat-tab { padding-inline: 5px; }
+}
 .strat-tab:hover { color: var(--text); }
 .strat-tab.active {
   color: var(--text);
