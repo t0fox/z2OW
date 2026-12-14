@@ -49,9 +49,14 @@ if [ "$mode" = nightly ]; then
     # Разнести старты по роутерам и оставить время до следующего обновления.
     span=1800
     case "$(read_flag Z2K_AU_HOUR "$CONFIG_FILE" 02)" in 04|05) span=600 ;; esac
-    jitter=$(head -c 16 /dev/urandom | cksum | awk -v span="$span" '{print $1 % span}')
+    # В штатном BusyBox OpenWrt есть sha256sum, но может не быть cksum.
+    seed=$(head -c 16 /dev/urandom | sha256sum | cut -c1-6)
+    case "$seed" in
+        ''|*[!0-9a-f]*) jitter=$(( ($$ + $(date +%s)) % span )) ;;
+        *) jitter=$(( 0x$seed % span )) ;;
+    esac
     flock -u 8 || exit 1
-    sleep "${jitter:-0}"
+    sleep "$jitter" || exit 1
     exec sh "$0" auto
 fi
 [ "$mode" != auto ] || [ "$(read_flag Z2K_MEDIA_NIGHTLY "$CONFIG_FILE" 1)" != 0 ] || exit 0
