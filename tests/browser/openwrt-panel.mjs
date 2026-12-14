@@ -64,7 +64,7 @@ const statusFixture = {
     game_warp: '0', category_youtube: '1', category_rkn: '1', category_discord_voice: '1',
     gv_preflight: '0', yt_quic_off: '0', quic_off: '0',
     customd: '0', dynamic_ttl: '1',
-    ppe: '1', auto_update: '1', autohostlist: '0', fastroute: '0', dns_redirect: '0',
+    ppe: '1', auto_update: '1', media_nightly: '1', autohostlist: '0', fastroute: '0', dns_redirect: '0',
     fastroute_available: '0', flowoffload: 'hardware',
     flowoffload_status: 'configured_mode=hardware; flowtable_state=present; flowtable_flags=offload; flowtable_devices=br-lan,wan; actual_dataplane=not-observed; exemption_rules=4; nfqueue_rules=8; nfqueue_packets=26061; packet_visibility=active; circular_state=active; hardware_capability=available; hardware_requested=1; hardware_observed=not-observed; hardware_state=requested; hw_offloaded_connections=0; software_offloaded_connections=3; offloaded_connections=3; selective_state=complete; owner_state=zapret2; owner_conflict=none; runtime_health=attention; runtime_health_reason=hardware-not-observed',
     au_hour: '3',
@@ -1375,7 +1375,7 @@ function assertSwitchVisuals(visuals, expected, label) {
 
 async function runSwitchVisualTests() {
   const switchKeys = ['category_youtube', 'category_rkn', 'category_discord_voice', 'gv_preflight', 'yt_quic_off', 'quic_off', 'customd',
-    'dynamic_ttl', 'ppe', 'fastroute', 'auto_update', 'autohostlist'];
+    'dynamic_ttl', 'ppe', 'fastroute', 'auto_update', 'media_nightly', 'autohostlist'];
   const values = state => Object.fromEntries(switchKeys.map(key => [key, state[key] || '0']));
   const allOn = values(Object.fromEntries(switchKeys.map(key => [key, '1'])));
   const allOff = values({});

@@ -311,6 +311,7 @@ case "$method $path" in
         ppe=$(read_flag "Z2K_PPE_DEOFFLOAD" "$CONFIG_FILE" "1")
         fastroute_snapshot "$running"
         auto_update=$(read_flag "Z2K_AUTO_UPDATE_ENABLED" "$CONFIG_FILE" "1")
+        media_nightly=$(read_flag "Z2K_MEDIA_NIGHTLY" "$CONFIG_FILE" "1")
         # Час ночного обновления. Нормализуем здесь, а не в панели: конфиг
         # правят и руками, а селектор без совпадающего варианта показал бы
         # пустоту вместо времени, которое на самом деле сработает (02:00).
@@ -368,6 +369,7 @@ case "$method $path" in
         # разбирает ответ целиком и весь дашборд уходит в «Ошибка».
         # Быстрый путь json_string на "0"/"1" не форкает.
         printf '{"ok":true,"server_now_epoch":%s,' "$server_now_epoch"
+        printf '"mediaWarnings":'; json_string "$(media_warnings)"; printf ','
         status_installed_json
         printf ',"running":%s,"service":' "${running:-false}"
         json_string "${svc_state:-unknown}"
@@ -385,6 +387,7 @@ case "$method $path" in
         printf ',"fastroute_status":';        json_string "$(fastroute_status)"
         printf ',"dns_redirect":';           json_string "${dns_redirect:-1}"
         printf ',"auto_update":';            json_string "${auto_update:-1}"
+        printf ',"media_nightly":';            json_string "${media_nightly:-1}"
         printf ',"au_hour":';                json_string "${au_hour:-02}"
         printf ',"autohostlist":';           json_string "${autohostlist:-0}"
         printf ',"tiktok_feed":';           json_string "${tiktok_feed:-0}"
@@ -571,6 +574,7 @@ case "$method $path" in
     "POST /toggle/dns-redirect"|\
     "POST /toggle/auto-update"|\
     "POST /toggle/tiktok-feed"|\
+    "POST /toggle/media-nightly"|\
     "POST /toggle/category-youtube"|\
     "POST /toggle/category-rkn"|\
     "POST /toggle/category-discord-voice"|\
@@ -600,6 +604,7 @@ case "$method $path" in
             /toggle/dns-redirect)    _toggle_fn=toggle_dns_redirect;    _label="Защита открытого DNS" ;;
             /toggle/auto-update)     _toggle_fn=toggle_auto_update;     _label="Автообновление" ;;
             /toggle/tiktok-feed)     _toggle_fn=toggle_tiktok_feed;     _label="TikTok — исправление ленты" ;;
+            /toggle/media-nightly)     _toggle_fn=toggle_media_nightly;     _label="ночные замеры" ;;
             /toggle/autohostlist)    _toggle_fn=toggle_autohostlist;    _label="Автохостлист" ;;
         esac
         _verb=$([ "$val" = "1" ] && echo "Включаю" || echo "Отключаю")
@@ -607,7 +612,7 @@ case "$method $path" in
         # not regenerate config or restart a service. A job modal for this
         # single config write is slower than the operation itself.
         case "$_toggle_fn" in
-            toggle_auto_update|toggle_dns_redirect)
+            toggle_auto_update|toggle_media_nightly|toggle_dns_redirect)
                 "$_toggle_fn" "$val" || json_fail "500 Internal Server Error" "не удалось сохранить настройку"
                 json_header
                 printf '{"ok":true,"value":'; json_string "$val"; printf '}\n'
@@ -1812,6 +1817,54 @@ case "$method $path" in
     # Не путать с /probe/run выше: тот был АВТОМАТИЧЕСКОЙ пробой ротатора и
     # убран в r-15. Здесь человек сам вводит домен и сам жмёт кнопку, а проба
     # стателесс — ничего не пишет ни в состояние, ни в списки.
+    "GET /diag/media")
+        media=${Z2K_MEDIA_ROOT:-/tmp/z2k-media}
+        running=false
+        pid=$(cat "$media/pid" 2>/dev/null)
+        case "$pid" in ''|0|*[!0-9]*) ;; *) kill -0 "$pid" 2>/dev/null && running=true ;; esac
+        json_header
+        printf '{"mediaWarnings":'; json_string "$(media_warnings)"
+        printf ',"ok":true,"running":%s,"result":' "$running"
+        json_string "$(head -c 8192 "$media/result" 2>/dev/null)"
+        printf ',"progress":'
+        progress=$(head -c 512 "$media/progress" 2>/dev/null)
+        json_string "$progress"
+        if [ "$running" = true ] && [ -s "$media/plan" ]; then
+            awk -v line="$progress" -v now="$(date +%s)" '
+                BEGIN {split(line,p," ")}
+                $1==p[1] && $3>0 && p[3]>0 {
+                    n=p[3]+0; k=n<4?n:4
+                    step=p[6]+0
+                    if (p[4]=="apply") step=n+2*k
+                    else if (p[4]+0>0) step=n+(p[4]-0.5)*k
+                    done=$2+step
+                    printf ",\"percent\":%d",100*done/$3
+                    if ($2>0 && done>0 && now>$4+15)
+                        printf ",\"remaining\":%d",(now-$4)*($3-done)/done
+                    exit
+                }
+            ' "$media/plan"
+        fi
+        printf '}\n'
+        ;;
+    "POST /diag/media/start"|"POST /diag/media/domain"|"POST /diag/media/stop")
+        job="$ZAPRET2_DIR/z2k-media-test.sh"
+        [ -x "$job" ] && [ -f "${Z2K_MEDIA_ROOT:-/tmp/z2k-media}/receipt" ] && command -v flock >/dev/null 2>&1 || json_fail "503 Service Unavailable" "Тестер пока недоступен"
+        if [ "$path" = /diag/media/stop ]; then
+            sh "$job" stop || json_fail "409 Conflict" "Не удалось остановить проверку"
+        else
+            domain=''
+            if [ "$path" = /diag/media/domain ]; then
+                body=$(read_body)
+                domain=$(form_value "$body" domain | tr 'A-Z' 'a-z')
+                domain=${domain%.}
+                media_domain_valid "$domain" || json_fail "400 Bad Request" "Введите домен без протокола и пути"
+            fi
+            sh "$job" manual "$domain" </dev/null >/dev/null 2>&1 &
+        fi
+        json_ok
+        ;;
+
     "POST /diag/probe")
         body=$(read_body)
         domain=$(form_value "$body" "domain")

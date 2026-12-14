@@ -24,6 +24,9 @@
 # не сорсит — там дефолт keenetic нетронут.
 Z2K_PLATFORM="${Z2K_PLATFORM:-openwrt}"
 export Z2K_PLATFORM
+Z2K_MEDIA_ROOT="${Z2K_MEDIA_ROOT:-$Z2K_RUN/media}"
+Z2K_MEASURE_LOCK="${Z2K_MEASURE_LOCK:-$Z2K_LOCKS/measure.lock}"
+export Z2K_MEDIA_ROOT Z2K_MEASURE_LOCK
 
 # OpenWrt fetches use direct GitHub and the configured mirrors. The shared
 # transport keeps its VPS layer for Keenetic, while this platform adapter

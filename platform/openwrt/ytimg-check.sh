@@ -13,7 +13,7 @@ hosts_dir="${Z2K_YTIMG_HOSTS_DIR:-/tmp/hosts}"
 record="$hosts_dir/z2ow-ytimg"
 lock="$Z2K_TMP/ytimg-apply"
 mode="${1:-check}"
-case "$mode" in check|remove) ;; *) exit 2 ;; esac
+case "$mode" in check|remove|candidates|apply|restore) ;; *) exit 2 ;; esac
 
 enabled() {
     [ -f "$Z2K_CORE_READY" ] && [ -r "$Z2K_CONFIG" ] &&
@@ -21,8 +21,11 @@ enabled() {
 }
 
 # В режиме удаления читаем только собственную запись, без DNS и HTTPS.
-[ "$mode" = check ] && enabled || mode=remove
-[ "$mode" = check ] || [ -e "$record" ] || exit 0
+case "$mode" in
+    check) enabled || mode=remove ;;
+    apply|candidates) enabled || exit 1 ;;
+esac
+[ "$mode" != remove ] || [ -e "$record" ] || exit 0
 umask 077
 mkdir -p "$Z2K_TMP"
 work=$(mktemp -d "$Z2K_TMP/ytimg.XXXXXX")
@@ -236,6 +239,31 @@ ordinary_dns_works() {
 
 printf '\377\330\377' > "$work/jpeg-start"
 printf '\377\331' > "$work/jpeg-end"
+# Подбор использует только свои записи. Пользовательские адреса не заменяем.
+case "$mode" in
+    candidates)
+        dnsmasq_config && ! manual_record || exit 1
+        printf '%s\n' "${owned:--}"
+        {
+            [ -z "$owned" ] || printf '%s\n' "$owned"
+            for resolver in 1.1.1.1 8.8.8.8; do lookup_v4 "$resolver" | public_v4 | head -n 2; done
+            printf '%s\n' 142.251.154.13 142.251.147.6
+        } | public_v4
+        exit 0 ;;
+    apply|restore)
+        [ "${2:-}" = "${owned:--}" ] || exit 2
+        [ "${3:-}" != "${owned:--}" ] || exit 0
+        if [ "${3:-}" = - ] && [ "$mode" = restore ]; then
+            apply_record "" 0
+            [ ! -e "$record" ] || exit 2
+        else
+            [ -n "${3:-}" ] && [ "$(printf '%s\n' "$3" | public_v4)" = "$3" ] || exit 1
+            if [ "$mode" = apply ]; then fetch_thumbnail "$3" || exit 1; fi
+            apply_record "$3" "$(($(date +%s) + 21600))"
+            [ "$(awk 'NR==2 {print $1}' "$record")" = "$3" ] || exit 2
+        fi
+        exit 0 ;;
+esac
 if [ -z "$owned" ] && { fetch_thumbnail || fetch_thumbnail; }; then exit 0; fi
 if ! dnsmasq_config || manual_record; then
     [ -z "$owned" ] || apply_record "" 0

@@ -18,6 +18,12 @@ case "$_command" in
         ;;
     update|u) shift; exec "${Z2K_UPDATE_BIN:-/usr/lib/z2k/platform/openwrt/update.sh}" apply "$@" ;;
     check) shift; exec "${Z2K_UPDATE_BIN:-/usr/lib/z2k/platform/openwrt/update.sh}" check "$@" ;;
+    media)
+        [ "$#" -le 2 ] || { echo "Использование: z2ow media [домен|stop]" >&2; exit 2; }
+        _job="${Z2K_ROOT:-/usr/lib/z2k}/z2k-media-test.sh"
+        if [ "${2:-}" = stop ]; then exec /bin/sh "$_job" stop; fi
+        exec /bin/sh "$_job" manual "${2:-}"
+        ;;
     diag)
         shift
         Z2K_ROOT="${Z2K_ROOT:-/usr/lib/z2k}"
@@ -95,7 +101,7 @@ case "$_command" in
         fi
         ;;
     help|-h|--help)
-        printf '%s\n' 'z2ow: install <тег> | reinstall | check | update | uninstall | status | version | diag [--short|--json|--report] | restart | tiktok <status|check|enable|disable> | blocked-monitor <start|stop|status|tail>'
+        printf '%s\n' 'z2ow: install <тег> | reinstall | check | update | uninstall | status | version | media [домен|stop] | diag [--short|--json|--report] | restart | tiktok <status|check|enable|disable> | blocked-monitor <start|stop|status|tail>'
         ;;
     *) echo "z2ow: неизвестная команда: $_command" >&2; exit 2 ;;
 esac

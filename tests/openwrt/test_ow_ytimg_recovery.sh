@@ -84,6 +84,15 @@ NOW=1064800 ORDINARY=ok run
 [ ! -e "$record" ] && _t_ok "восстановившийся DNS снял запись" || _t_bad "pin остался после восстановления"
 assert_eq "снятие записи отправило SIGHUP" "2" "$(wc -l < "$SIGNAL_LOG")"
 
+run candidates > "$T/candidates"
+assert_eq "при обычном DNS исходный адрес пуст" "-" "$(head -1 "$T/candidates")"
+assert_contains "замеры получают альтернативный адрес" "$T/candidates" "8.8.4.4"
+run apply - 8.8.4.4 || _t_bad "не удалось применить победителя"
+if run restore 8.8.8.8 -; then _t_bad "откат чужой записи"; else _t_ok; fi
+assert_contains "чужой откат отклонён" "$record" '8.8.4.4 i.ytimg.com'
+run restore 8.8.4.4 - || _t_bad "не удалось вернуть обычный DNS"
+[ ! -e "$record" ] && _t_ok || _t_bad "запись осталась после отката"
+
 printf '192.0.2.1 i.ytimg.com\n' > "$T/hosts/user"
 run
 [ ! -e "$record" ] && _t_ok "ручная запись защищена" || _t_bad "ручная запись перекрыта"

@@ -88,8 +88,9 @@ z2k_ow_schedule_hour() {
 }
 
 z2k_ow_cron_install() {
-    local _hour
+    local _hour _media_hour=4
     _hour=$(z2k_ow_schedule_hour "${Z2K_CONFIG:-/etc/z2k/config}") || return 1
+    [ "$_hour" != 04 ] || _media_hour=5
     Z2K_CRON_LINE="17 $_hour * * * $Z2K_ROOT/platform/openwrt/update.sh apply # z2k-updater"
     Z2K_WARP_GAMES_CRON_LINE="37 $_hour * * * Z2K_FETCH_VPS_OUT=1 ZAPRET2_DIR=$Z2K_ROOT CONFIG_FILE=${Z2K_CONFIG:-/etc/z2k/config} Z2K_WARP_IPSET_SCRIPT=$Z2K_ROOT/platform/openwrt/warp.sh LOG_FILE=${Z2K_LOG:-/tmp/z2k/logs}/z2k-warp-games.log sh $Z2K_ROOT/z2k-update-lists.sh warp-games # z2k-warp-games"
     Z2K_LISTS_CRON_LINE="0 4 * * * $Z2K_ROOT/platform/openwrt/list-refresh.sh # z2k-lists"
@@ -99,13 +100,14 @@ z2k_ow_cron_install() {
     # (иначе правка расписания в новой версии плодила бы дубли).
     # Запись — temp в том же каталоге + rename (shared crontab нельзя
     # оставить обрезанным при сбое).
-    awk '!index($0, "# z2k-updater") && !index($0, "# z2k-warp-games") && !index($0, "# z2k-lists") && !index($0, "# z2k-stats-upload") && !index($0, "# z2k-dns-redirect") && !index($0, "# z2k-ytimg") && !index($0, "# z2k-meta-dns")' \
+    awk '!index($0, "# z2k-updater") && !index($0, "# z2k-warp-games") && !index($0, "# z2k-lists") && !index($0, "# z2k-stats-upload") && !index($0, "# z2k-dns-redirect") && !index($0, "# z2k-ytimg") && !index($0, "# z2k-meta-dns") && !index($0, "# z2k-media-night")' \
         "$Z2K_CRON_TAB" > "$Z2K_CRON_TAB.new" 2>/dev/null || return 1
     printf '%s\n' "$Z2K_CRON_LINE" >> "$Z2K_CRON_TAB.new" || return 1
     printf '%s\n' "$Z2K_WARP_GAMES_CRON_LINE" >> "$Z2K_CRON_TAB.new" || return 1
     printf '%s\n' "$Z2K_LISTS_CRON_LINE" >> "$Z2K_CRON_TAB.new" || return 1
     printf '%s\n' "$Z2K_DNS_REDIRECT_CRON_LINE" >> "$Z2K_CRON_TAB.new" || return 1
     printf '%s\n' "$Z2K_YTIMG_CRON_LINE" >> "$Z2K_CRON_TAB.new" || return 1
+    printf '%s\n' "30 $_media_hour * * * sh $Z2K_ROOT/z2k-media-test.sh nightly # z2k-media-night" >> "$Z2K_CRON_TAB.new" || return 1
     printf '%s\n' "$Z2K_META_DNS_CRON_LINE" >> "$Z2K_CRON_TAB.new" || return 1
     mv -f "$Z2K_CRON_TAB.new" "$Z2K_CRON_TAB" || return 1
     # cron в части сборок выключен по умолчанию — фиксируем намерение
@@ -123,7 +125,7 @@ z2k_ow_cron_remove() {
     [ -f "$Z2K_CRON_TAB" ] || return 0
     # Та же атомарность; z2k-only файл (все строки наши) после remove пуст,
     # но цел — grep rc=1 здесь НЕ ошибка (см. install выше).
-    awk '!index($0, "# z2k-updater") && !index($0, "# z2k-warp-games") && !index($0, "# z2k-lists") && !index($0, "# z2k-stats-upload") && !index($0, "# z2k-dns-redirect") && !index($0, "# z2k-ytimg") && !index($0, "# z2k-meta-dns")' \
+    awk '!index($0, "# z2k-updater") && !index($0, "# z2k-warp-games") && !index($0, "# z2k-lists") && !index($0, "# z2k-stats-upload") && !index($0, "# z2k-dns-redirect") && !index($0, "# z2k-ytimg") && !index($0, "# z2k-meta-dns") && !index($0, "# z2k-media-night")' \
         "$Z2K_CRON_TAB" > "$Z2K_CRON_TAB.new" 2>/dev/null || return 1
     mv -f "$Z2K_CRON_TAB.new" "$Z2K_CRON_TAB" || return 1
     return 0

@@ -41,8 +41,11 @@ z2k_ow_tiktok_cron_remove >/dev/null 2>&1 || _t_bad "TikTok cron remove fails"
 assert_eq "TikTok health row removed independently" "0" "$(grep -c 'z2k-tiktok-health' "$Z2K_CRON_TAB" || true)"
 assert_eq "TikTok full discovery row removed independently" "0" "$(grep -c 'z2k-tiktok-full-discovery' "$Z2K_CRON_TAB" || true)"
 z2k_ow_cron_install >/dev/null 2>&1
+assert_eq "одно ночное задание" "1" "$(grep -c z2k-media-night "$Z2K_CRON_TAB")"
+assert_contains "замеры в 04:30" "$Z2K_CRON_TAB" "30 4 * * * sh $Z2K_ROOT/z2k-media-test.sh nightly"
 assert_eq "идемпотентность" "1" "$(grep -c 'z2k-updater' "$Z2K_CRON_TAB")"
 z2k_ow_cron_remove >/dev/null 2>&1
+assert_eq "ночное задание удалено" "0" "$(grep -c z2k-media-night "$Z2K_CRON_TAB" || true)"
 assert_eq "наша убрана" "0" "$(grep -c 'z2k-updater' "$Z2K_CRON_TAB" || true)"
 assert_eq "full list refresh removed with owned schedule" "0" "$(grep -c 'z2k-lists' "$Z2K_CRON_TAB" || true)"
 assert_eq "расписание проверки превью удалено" "0" "$(grep -c 'z2k-ytimg' "$Z2K_CRON_TAB" || true)"

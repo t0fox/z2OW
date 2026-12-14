@@ -313,6 +313,7 @@ z2k_ow_system_dependencies() {
     }
     # wget подходит для загрузки релиза, но здесь curl нужен Instagram, TikTok и диагностике.
     set -- kmod-nft-queue kmod-tun kmod-nfnetlink-log conntrack openssl-util jsonfilter curl
+    command -v flock >/dev/null 2>&1 || set -- "$@" flock
     z2k_ow_pkg_installed tcpdump || set -- "$@" tcpdump-mini
     if [ "$_pkg_manager" = apk ]; then
         # Панель запускает собственный lighttpd на настроенном порту. Скрипты

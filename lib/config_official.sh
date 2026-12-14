@@ -2179,6 +2179,7 @@ create_official_config() {
     local saved_Z2K_TIKTOK_FEED_ENABLED="0"
     local saved_Z2K_TIKTOK_MODE="auto"
     local saved_Z2K_TIKTOK_MANUAL_IP=""
+    local saved_Z2K_MEDIA_NIGHTLY="1"
     # Транспорт WARP, выбранный в панели. Та же механика пропажи, что выше:
     # без этой строки выбор сбрасывался бы в автомат любым тумблером.
     local saved_Z2K_WARP_TRANSPORT="auto"
@@ -2260,6 +2261,8 @@ create_official_config() {
             { for (i=1; i<=4; i++) if ($i !~ /^[0-9]+$/ || $i < 0 || $i > 255) exit 1 }
             { exit 0 }
         '; then saved_Z2K_TIKTOK_MANUAL_IP=""; fi
+        saved_Z2K_MEDIA_NIGHTLY=$(safe_config_read "Z2K_MEDIA_NIGHTLY" "$config_file" "1")
+        case "$saved_Z2K_MEDIA_NIGHTLY" in 0|1) ;; *) saved_Z2K_MEDIA_NIGHTLY=1 ;; esac
         saved_Z2K_WARP_TRANSPORT=$(safe_config_read "Z2K_WARP_TRANSPORT" "$config_file" "auto")
         # В heredoc значение уходит без кавычек — пропускаем только известное.
         case "$saved_Z2K_WARP_TRANSPORT" in wg|h2) ;; *) saved_Z2K_WARP_TRANSPORT=auto ;; esac
@@ -2682,6 +2685,7 @@ Z2K_GV_SERVER_REPLY2=${saved_Z2K_GV_SERVER_REPLY2}
 Z2K_TIKTOK_FEED_ENABLED=${saved_Z2K_TIKTOK_FEED_ENABLED}
 Z2K_TIKTOK_MODE=${saved_Z2K_TIKTOK_MODE}
 Z2K_TIKTOK_MANUAL_IP=${saved_Z2K_TIKTOK_MANUAL_IP}
+Z2K_MEDIA_NIGHTLY=${saved_Z2K_MEDIA_NIGHTLY}
 Z2K_WARP_TRANSPORT=${saved_Z2K_WARP_TRANSPORT}
 Z2K_WARP_WDTT=${saved_Z2K_WARP_WDTT}
 # Час ночного автообновления, 00..23 по времени роутера. Реальный запуск

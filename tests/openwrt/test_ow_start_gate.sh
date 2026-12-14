@@ -161,6 +161,8 @@ assert_contains "procd запускает скрипт наблюдателя в
     "param:command /bin/sh $Z2K_ROOT/platform/openwrt/meta-dns.sh observe"
 assert_contains "nfqws получает пути общего окна Meta" "$T/calls" \
     "Z2K_META_HOSTS_FILE=$T/run/meta-sni/hosts Z2K_META_DNS_EVENTS_DIR=$T/run/meta-dns-events"
+assert_contains "nfqws получает каталог заданий" "$T/calls" "Z2K_MEDIA_DIR=$T/run/media"
+[ -f "$T/run/media/receipt" ] && _t_ok || _t_bad "квитанция задания не создана"
 assert_contains "happy tg" "$T/calls" "tg:1"
 assert_contains "happy rt" "$T/calls" "rt:1"
 assert_contains "happy warp" "$T/calls" "warp:1"

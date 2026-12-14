@@ -43,6 +43,9 @@ for _, hostname in ipairs({
   "scontent.cdninstagram.com",
   "video-a.badfbcdn.net",
   "video-a.fbcdn.net.example",
+  "uuid-netseer-ipaddr-assoc.xz.fbcdn.net",
+  "video-netseer-ipaddr-assoc.xz.fbcdn.net",
+  "random.cdninstagram.com",
   "video-a..fbcdn.net",
   "video-a.fbcdn.net.",
   "video-.fbcdn.net",
@@ -66,7 +69,7 @@ observe("scontent-three.whatsapp.net")
 observe("SContent-one.CdnInstagram.Com")
 assert(not read_output(), "запись появилась до таймера")
 publish()
-assert(read_output() == "scontent-three.whatsapp.net\nvideo-two.edge.fbcdn.net\nscontent-one.cdninstagram.com\n")
+assert(read_output() == "video-two.edge.fbcdn.net\nscontent-one.cdninstagram.com\n")
 
 observe("video-two.edge.fbcdn.net", "quic_initial")
 assert(not pending, "повтор наблюдаемого имени вызвал запись")
@@ -85,7 +88,7 @@ publish()
 local expected = {"test-gateway.instagram.com", "i-fallback.instagram.com", "graph-fallback.instagram.com"}
 for i = 9, 1, -1 do expected[#expected + 1] = "service-" .. i .. ".instagram.com" end
 expected[#expected + 1] = long_name
-expected[#expected + 1] = "api-edge.whatsapp.com"
+expected[#expected + 1] = "video-two.edge.fbcdn.net"
 assert(read_output() == table.concat(expected, "\n") .. "\n", "три имени приложения и одиннадцать последних имён")
 
 local dns_dir = assert(os.getenv("Z2K_META_DNS_EVENTS_DIR"))
@@ -122,4 +125,8 @@ dns_poll()
 publish()
 assert(read_output():find("graph%-fallback%.instagram%.com\nservice%-5%.instagram%.com\n"))
 
+for i=1,6 do observe("video-" .. i .. ".xx.fbcdn.net") end
+publish()
+local output_hosts = read_output()
+assert(output_hosts:find("video-3.xx.fbcdn.net",1,true) and not output_hosts:find("video-2.xx.fbcdn.net",1,true))
 print("[PASS] Имена Meta из SNI и DNS попадают в общее окно")

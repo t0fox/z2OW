@@ -118,6 +118,8 @@ func main() {
 	exitCode := 0
 
 	switch args[0] {
+	case "media":
+		mediaCmd(ctx, args[1:])
 	case "probe":
 		probeCmd(ctx, args[1:])
 	case "classify":
