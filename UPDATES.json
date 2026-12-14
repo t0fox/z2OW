@@ -2,13 +2,13 @@
   "schema": 1,
   "branch": "main",
   "platform": "openwrt",
-  "seq": 215,
-  "current": "p-88.39",
+  "seq": 219,
+  "current": "r-89.1",
   "upstream": {
     "repository": "necronicle/z2k",
     "branch": "z2k-enhanced",
-    "tag": "p-88.39",
-    "commit": "6a9f13e5a7a9f5e6974476f1518ee1da4bcde5e3"
+    "tag": "r-89.1",
+    "commit": "9d61a4943addba5848b89b69863da30e1c64e65b"
   },
   "history": [
     {"v": "r-1", "type": "reinstall", "ts": "2026-05-04T00:00:00Z", "ref": "vk-whitelist-ext", "desc": "Extend whitelist with VK service/CDN domains (vkuseraudio/vkuservideo/vk-cdn/mvk/vkpay/vkforms/etc) — fixes broken photo comments and other XHR over non-vk.com VK domains", "changed_files": ["lib/config.sh"]},
@@ -376,64 +376,68 @@
     {"v": "p-88.34", "type": "patch", "ts": "2026-12-10T08:56:39Z", "ref": "p-88.34", "desc": "Обычные соединения Telegram и медиа теперь идут по разным туннелям. Роутер сам обновляет карту дата-центров из Telegram. Исправили зависание потоков и доставку ответа после закрытия записи.", "changed_files": ["webpanel/www/index.html", "mtproxy-client/builds/tg-mtproxy-client-linux-386", "mtproxy-client/builds/tg-mtproxy-client-linux-amd64", "mtproxy-client/builds/tg-mtproxy-client-linux-arm", "mtproxy-client/builds/tg-mtproxy-client-linux-arm64", "mtproxy-client/builds/tg-mtproxy-client-linux-mips", "mtproxy-client/builds/tg-mtproxy-client-linux-mips64el", "mtproxy-client/builds/tg-mtproxy-client-linux-mips64le", "mtproxy-client/builds/tg-mtproxy-client-linux-mipsel", "mtproxy-client/builds/tg-mtproxy-client-linux-mipsle", "mtproxy-client/builds/tg-mtproxy-client-linux-ppc64", "mtproxy-client/builds/tg-mtproxy-client-linux-riscv64", "mtproxy-client/builds/tg-mtproxy-client-linux-x86", "UPDATES.json"], "steps": ["refresh-binaries"], "full_install": false},
     {"v": "p-88.36", "type": "patch", "ts": "2026-12-10T12:49:20Z", "ref": "p-88.36", "desc": "Обновили DNS для Instagram, WhatsApp и CDN Meta. Роутер проверяет адреса и сертификаты, подхватывает замеченные CDN-имена и повторяет запрос только для имён без рабочего адреса.", "changed_files": ["webpanel/www/index.html", "files/S99zapret2.new", "files/lua/z2k-state-persist.lua", "files/z2k-agh-sync.sh", "files/z2k-diag.sh", "files/z2k-insta-ip-refresh.sh", "files/z2k-scheduler.sh", "lib/install.sh", "lib/menu.sh", "UPDATES.json"], "steps": ["restart-service"], "full_install": false},
     {"v": "p-88.38", "type": "patch", "ts": "2026-12-10T16:52:19Z", "ref": "p-88.38", "desc": "Улучшили обновление адресов Instagram, WhatsApp и других сервисов Meta. Роутер запрашивает у сервера свежие адреса для каждого замеченного домена и сохраняет прежние записи при сбое. В руководстве описали, как сменить стратегию, если видео YouTube не запускается.", "changed_files": ["webpanel/www/index.html", "files/S99zapret2.new", "files/lua/z2k-state-persist.lua", "files/z2k-agh-sync.sh", "files/z2k-diag.sh", "files/z2k-insta-ip-refresh.sh", "files/z2k-scheduler.sh", "lib/auto_update.sh", "lib/install.sh", "lib/menu.sh", "UPDATES.json"], "steps": ["restart-service"], "full_install": false},
-    {"v": "p-88.39", "type": "patch", "ts": "2026-12-10T19:54:25Z", "ref": "p-88.39", "desc": "Дашборд загружается один раз при открытии панели. При быстрой смене стратегии и заморозке сохраняется выбранная стратегия.", "changed_files": ["webpanel/www/index.html", "webpanel/www/app.js", "webpanel/www/js/pages/strategies.js", "UPDATES.json"], "steps": [], "full_install": false}
+    {"v": "p-88.39", "type": "patch", "ts": "2026-12-10T19:54:25Z", "ref": "p-88.39", "desc": "Дашборд загружается один раз при открытии панели. При быстрой смене стратегии и заморозке сохраняется выбранная стратегия.", "changed_files": ["webpanel/www/index.html", "webpanel/www/app.js", "webpanel/www/js/pages/strategies.js", "UPDATES.json"], "steps": [], "full_install": false},
+    {"v": "p-88.40", "type": "patch", "ts": "2026-12-12T09:29:48Z", "ref": "p-88.40", "desc": "Исправили переключение Telegram на резервный IP. Если туннель подключился, но перестал получать данные, при повторном подключении роутер сначала попробует второй адрес.", "changed_files": ["webpanel/www/index.html", "mtproxy-client/builds/tg-mtproxy-client-linux-386", "mtproxy-client/builds/tg-mtproxy-client-linux-amd64", "mtproxy-client/builds/tg-mtproxy-client-linux-arm", "mtproxy-client/builds/tg-mtproxy-client-linux-arm64", "mtproxy-client/builds/tg-mtproxy-client-linux-mips", "mtproxy-client/builds/tg-mtproxy-client-linux-mips64el", "mtproxy-client/builds/tg-mtproxy-client-linux-mips64le", "mtproxy-client/builds/tg-mtproxy-client-linux-mipsel", "mtproxy-client/builds/tg-mtproxy-client-linux-mipsle", "mtproxy-client/builds/tg-mtproxy-client-linux-ppc64", "mtproxy-client/builds/tg-mtproxy-client-linux-riscv64", "mtproxy-client/builds/tg-mtproxy-client-linux-x86", "UPDATES.json"], "steps": ["refresh-binaries"], "full_install": false},
+    {"v": "p-88.41", "type": "patch", "ts": "2026-12-12T11:00:03Z", "ref": "p-88.41", "desc": "На слабых роутерах дали Telegram больше времени на обновление списка серверов и увеличили паузы между неудачными попытками. В проверке доступности видеосерверов включили проверку TLS-сертификатов.", "changed_files": ["webpanel/www/index.html", "mtproxy-client/builds/tg-mtproxy-client-linux-386", "mtproxy-client/builds/tg-mtproxy-client-linux-amd64", "mtproxy-client/builds/tg-mtproxy-client-linux-arm", "mtproxy-client/builds/tg-mtproxy-client-linux-arm64", "mtproxy-client/builds/tg-mtproxy-client-linux-mips", "mtproxy-client/builds/tg-mtproxy-client-linux-mips64el", "mtproxy-client/builds/tg-mtproxy-client-linux-mips64le", "mtproxy-client/builds/tg-mtproxy-client-linux-mipsel", "mtproxy-client/builds/tg-mtproxy-client-linux-mipsle", "mtproxy-client/builds/tg-mtproxy-client-linux-ppc64", "mtproxy-client/builds/tg-mtproxy-client-linux-riscv64", "mtproxy-client/builds/tg-mtproxy-client-linux-x86", "z2k-detect/builds/z2k-detect-linux-386", "z2k-detect/builds/z2k-detect-linux-amd64", "z2k-detect/builds/z2k-detect-linux-arm", "z2k-detect/builds/z2k-detect-linux-arm64", "z2k-detect/builds/z2k-detect-linux-mips", "z2k-detect/builds/z2k-detect-linux-mips64le", "z2k-detect/builds/z2k-detect-linux-mipsle", "z2k-detect/builds/z2k-detect-linux-ppc64", "z2k-detect/builds/z2k-detect-linux-riscv64", "UPDATES.json"], "steps": ["refresh-binaries"], "full_install": false},
+    {"v": "p-89", "type": "patch", "ts": "2026-12-12T23:46:16Z", "ref": "p-89", "desc": "Добавили ручное и ночное тестирование стратегий для YouTube и Instagram, а также проверку своего домена. Закреплённая стратегия меняется только при подтверждённом улучшении. Обновили preflight, согласовали очередь проверок и исправили накопление лишних записей ip host для сервисов Meta.", "changed_files": ["webpanel/www/index.html", "files/S99zapret2.new", "files/lua/z2k-preflight.lua", "files/lua/z2k-state-persist.lua", "files/z2k-insta-ip-refresh.sh", "files/z2k-media-test.sh", "files/z2k-scheduler.sh", "files/z2k-tcp16-probe.sh", "files/z2k-ytimg-refresh.sh", "lib/config_official.sh", "lib/install.sh", "lib/menu.sh", "strats_new2.txt", "webpanel/cgi/actions.sh", "webpanel/cgi/api.sh", "webpanel/www/js/core/loadorder.js", "webpanel/www/js/pages/credits.js", "webpanel/www/js/pages/dashboard.js", "webpanel/www/js/pages/diag.js", "webpanel/www/js/pages/strategies.js", "webpanel/www/js/pages/toggles.js", "webpanel/www/js/router.js", "webpanel/www/style.css", "z2k-detect/builds/z2k-detect-linux-386", "z2k-detect/builds/z2k-detect-linux-amd64", "z2k-detect/builds/z2k-detect-linux-arm", "z2k-detect/builds/z2k-detect-linux-arm64", "z2k-detect/builds/z2k-detect-linux-mips", "z2k-detect/builds/z2k-detect-linux-mips64le", "z2k-detect/builds/z2k-detect-linux-mipsle", "z2k-detect/builds/z2k-detect-linux-ppc64", "z2k-detect/builds/z2k-detect-linux-riscv64", "z2k.sh", "UPDATES.json"], "steps": ["regen-strategies", "regen-config", "validate-config", "refresh-binaries", "restart-service"], "full_install": false},
+    {"v": "r-89.1", "type": "reinstall", "ts": "2026-12-13T16:06:22Z", "ref": "r-89.1", "desc": "Обновили движок zapret2 до 1.0.9. WhatsApp снова использует обычный DNS, при переустановке z2k убирает свои старые привязки IP для WhatsApp. В Telegram добавили поддержку IPv6 и TCP 5222 и повторное подключение через резервный узел при сбое подключения к медиасерверу.", "changed_files": ["webpanel/www/index.html", "files/lua/z2k-state-persist.lua", "files/z2k-agh-sync.sh", "files/z2k-diag.sh", "files/z2k-insta-ip-refresh.sh", "files/z2k-tg-redirect.sh", "lib/install.sh", "lib/utils.sh", "mtproxy-client/builds/tg-mtproxy-client-linux-386", "mtproxy-client/builds/tg-mtproxy-client-linux-amd64", "mtproxy-client/builds/tg-mtproxy-client-linux-arm", "mtproxy-client/builds/tg-mtproxy-client-linux-arm64", "mtproxy-client/builds/tg-mtproxy-client-linux-mips", "mtproxy-client/builds/tg-mtproxy-client-linux-mips64el", "mtproxy-client/builds/tg-mtproxy-client-linux-mips64le", "mtproxy-client/builds/tg-mtproxy-client-linux-mipsel", "mtproxy-client/builds/tg-mtproxy-client-linux-mipsle", "mtproxy-client/builds/tg-mtproxy-client-linux-ppc64", "mtproxy-client/builds/tg-mtproxy-client-linux-riscv64", "mtproxy-client/builds/tg-mtproxy-client-linux-x86", "UPDATES.json"], "steps": ["refresh-binaries", "restart-service", "cleanup-ip-hosts"], "full_install": true}
   ],
   "artifacts": {
     "arm64": {
       "filename": "openwrt-rootfs-arm64.tar.gz",
-      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-40e0ef5cc36dd46cc2884aca9d12bf2b5f006521/openwrt-rootfs-arm64.tar.gz",
-      "sha256": "2a10f8c2a86c23b3d01234939de5d6508b9f60d17f186d3821b7725c6312b4d4",
-      "size_bytes": 13646963,
-      "unpacked_size_bytes": 32827205
+      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-84ca9c578b2b036adbd14d245ed1c9ededf5d49b/openwrt-rootfs-arm64.tar.gz",
+      "sha256": "d47584bbcb6ccb0f6e99745004c88452fc2f3d7185f77eb1791dd7cb40ff48a0",
+      "size_bytes": 14528305,
+      "unpacked_size_bytes": 35122552
     },
     "arm": {
       "filename": "openwrt-rootfs-arm.tar.gz",
-      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-40e0ef5cc36dd46cc2884aca9d12bf2b5f006521/openwrt-rootfs-arm.tar.gz",
-      "sha256": "065edf31325db28fc7dc8bf8b2e4d0f7033ffa324e8dd91afe6da92235cbccbf",
-      "size_bytes": 14142686,
-      "unpacked_size_bytes": 33933773
+      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-84ca9c578b2b036adbd14d245ed1c9ededf5d49b/openwrt-rootfs-arm.tar.gz",
+      "sha256": "5e5ed56ffe3bf755a7e306481c500ea1ecd6f664862114a6045e66dd05b6b586",
+      "size_bytes": 15059996,
+      "unpacked_size_bytes": 36360256
     },
     "x86_64": {
       "filename": "openwrt-rootfs-x86_64.tar.gz",
-      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-40e0ef5cc36dd46cc2884aca9d12bf2b5f006521/openwrt-rootfs-x86_64.tar.gz",
-      "sha256": "1f70e7c7f81ab0800671ddf9345d72cee7aa35a634e97c5c5f97f981ce3820d7",
-      "size_bytes": 14634481,
-      "unpacked_size_bytes": 35165589
+      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-84ca9c578b2b036adbd14d245ed1c9ededf5d49b/openwrt-rootfs-x86_64.tar.gz",
+      "sha256": "64ec39c65d979c05682b28040e856a8031a16840ce589f0ddf44a321edc4d1dc",
+      "size_bytes": 15604227,
+      "unpacked_size_bytes": 37665828
     },
     "x86": {
       "filename": "openwrt-rootfs-x86.tar.gz",
-      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-40e0ef5cc36dd46cc2884aca9d12bf2b5f006521/openwrt-rootfs-x86.tar.gz",
-      "sha256": "ec366c24679ef29f725e88d40a209861697ba78b7aa6f276f1fcc09d19524cea",
-      "size_bytes": 14156428,
-      "unpacked_size_bytes": 33810825
+      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-84ca9c578b2b036adbd14d245ed1c9ededf5d49b/openwrt-rootfs-x86.tar.gz",
+      "sha256": "b6c07a525d0d63b72420ad37eb27f23477f0dfb9dafed66ae456ed0aa5f46d32",
+      "size_bytes": 15075565,
+      "unpacked_size_bytes": 36130572
     },
     "mips": {
       "filename": "openwrt-rootfs-mips.tar.gz",
-      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-40e0ef5cc36dd46cc2884aca9d12bf2b5f006521/openwrt-rootfs-mips.tar.gz",
-      "sha256": "61c44fb6e0e6724b71a668dc41576f5d4ee9157bb10ed5940434131fb8e2a734",
-      "size_bytes": 13936695,
-      "unpacked_size_bytes": 37635942
+      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-84ca9c578b2b036adbd14d245ed1c9ededf5d49b/openwrt-rootfs-mips.tar.gz",
+      "sha256": "c66c1464c377d94e653aededfeb9b3f8eb56bb0f67a4a0e531150208b1367be5",
+      "size_bytes": 14826030,
+      "unpacked_size_bytes": 40258953
     },
     "mipsel": {
       "filename": "openwrt-rootfs-mipsel.tar.gz",
-      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-40e0ef5cc36dd46cc2884aca9d12bf2b5f006521/openwrt-rootfs-mipsel.tar.gz",
-      "sha256": "14afc551c54157b6b73d0fa288b4f2c9b32dca44c8007401a33b9faadb25f0b7",
-      "size_bytes": 13875784,
-      "unpacked_size_bytes": 37639954
+      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-84ca9c578b2b036adbd14d245ed1c9ededf5d49b/openwrt-rootfs-mipsel.tar.gz",
+      "sha256": "656bf59cc95a48eba96d473bbf590536f719f39cb68bd01dc9e01144c827bf2d",
+      "size_bytes": 14756883,
+      "unpacked_size_bytes": 40262769
     },
     "riscv64": {
       "filename": "openwrt-rootfs-riscv64.tar.gz",
-      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-40e0ef5cc36dd46cc2884aca9d12bf2b5f006521/openwrt-rootfs-riscv64.tar.gz",
-      "sha256": "27ae1a72275c7b15903c0f4737145d7879f45331f0738c7bedcc651b61afc8b3",
-      "size_bytes": 13990843,
-      "unpacked_size_bytes": 33190529
+      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-84ca9c578b2b036adbd14d245ed1c9ededf5d49b/openwrt-rootfs-riscv64.tar.gz",
+      "sha256": "00920a577b41356885c99f16e45471ee5bb0650beb05efc46fec095d37bf9a7d",
+      "size_bytes": 14893717,
+      "unpacked_size_bytes": 35551700
     }
   },
   "artifact": {
     "filename": "openwrt-rootfs.tar.gz",
-    "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-40e0ef5cc36dd46cc2884aca9d12bf2b5f006521/openwrt-rootfs.tar.gz",
-    "sha256": "3faf16b9f64d85889a6ffe9a6cb708ae8aa3952087944924101d8f4b93e090b6",
-    "size_bytes": 85123367
+    "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-84ca9c578b2b036adbd14d245ed1c9ededf5d49b/openwrt-rootfs.tar.gz",
+    "sha256": "13679f15fdc519373bca751db6f972a5e5105c7bb4d0f40a50b8b4ed6379a122",
+    "size_bytes": 91363074
   },
   "signing": {
     "key_id": "916b1459a03961d66af48ddb2165afbed3c0d7445f75c8b7c95adbb5fc044bae"
