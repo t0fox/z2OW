@@ -130,6 +130,15 @@ for f in $(find "$ROOT/lib" "$ROOT/files" "$ROOT/webpanel" "$ROOT/tests" -name '
     [ -f "$f" ] || continue
     case "$f" in *test_router_shell_portability.sh) continue ;; esac
     for c in $ABSENT; do
+        # В OpenWrt замеры требуют flock. Проверяем установку пакета и выход
+        # до первой блокировки, если в сборке BusyBox нет этого апплета.
+        if [ "$f:$c" = "$ROOT/files/z2k-media-test.sh:flock" ] &&
+            grep -Fq 'command -v flock >/dev/null 2>&1 || set -- "$@" flock' "$ROOT/platform/openwrt/release.sh" &&
+            awk '/^command -v flock >\/dev\/null 2>&1 \|\| exit 1$/ {guard=1}
+                 /(^|[[:space:]])flock -[nu] / && !guard {exit 1}
+                 END {if (!guard) exit 1}' "$f"; then
+            continue
+        fi
         # Вызов команды: начало строки, пайп, ;, &&, ( или $( — и сразу имя.
         # Так `--connect-timeout` и `$timeout` под запрет не попадают.
         hits=$(grep -nE "(^|[|;&(]|\\\$\()[[:space:]]*${c}[[:space:]]" "$f" 2>/dev/null \
