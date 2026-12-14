@@ -305,7 +305,7 @@ const STATUS = {
   toggles: { game_warp: "0", category_youtube: "1", category_rkn: "1",
              category_discord_voice: "1", gv_preflight: "0", yt_quic_off: "0", quic_off: "0", customd: "0",
              dynamic_ttl: "1", stats: "1", ppe: "1", fastroute: "1", fastroute_available: "1", dns_redirect: "1", auto_update: "1", autohostlist: "0",
-             au_hour: "02" },
+             media_nightly: "1", au_hour: "02" },
   tunnel: { running: false },
 };
 const UPD_OK = { ok: true, installed: "r-73", available: "r-73", behind: 0, last_check: 0, pending: [] };
