@@ -447,7 +447,7 @@ export function renderCredits() {
         </p>
       </div>
       <div class="card credits-card sponsor-card">
-        <div class="credits-badge sponsor-badge">${_icons.heart} Спонсор проекта</div>
+        <div class="credits-badge sponsor-badge">${_icons.heart} Спонсор z2k</div>
         <div class="credits-name">Добродеятель</div>
         <p class="desc">
           Редкий случай, когда никнейм можно смело использовать вместо описания заслуг.
@@ -456,7 +456,7 @@ export function renderCredits() {
         </p>
       </div>
       <div class="card credits-card sponsor-card">
-        <div class="credits-badge sponsor-badge">${_icons.heart} Спонсор проекта</div>
+        <div class="credits-badge sponsor-badge">${_icons.heart} Спонсор z2k</div>
         <div class="credits-name">Werter1</div>
         <p class="desc">
           Пока мы искали рабочие стратегии обхода блокировок, Werter1 нашёл рабочую
