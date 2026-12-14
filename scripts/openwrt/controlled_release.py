@@ -266,7 +266,8 @@ def _validated_skip_records(
             expected_keys.add("target")
         if set(record) != expected_keys:
             raise ValueError("запись реестра пропусков upstream повреждена")
-        if not isinstance(tag, str) or not TAG_RE.fullmatch(tag):
+        # История upstream содержит промежуточные патчи без минорной части.
+        if not isinstance(tag, str) or not (TAG_RE.fullmatch(tag) or re.fullmatch(r"p-[0-9]+", tag)):
             raise ValueError("тег в реестре пропусков upstream повреждён")
         if not isinstance(seq, int) or isinstance(seq, bool) or seq < 1 or seq > latest_seq:
             raise ValueError("seq в реестре пропусков upstream не подтверждён текущим манифестом")

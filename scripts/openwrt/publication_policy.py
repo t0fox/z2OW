@@ -35,8 +35,12 @@ INTERNAL_RELEASE_PATHS = {
 }
 
 
-def _version(tag: object, seq: object, label: str) -> tuple[str, int]:
-    if not isinstance(tag, str) or not PRODUCT_TAG_RE.fullmatch(tag):
+# Только история upstream допускает промежуточные патчи без минорной части.
+HISTORY_TAG_RE = re.compile(r"[pr]-[0-9]+(?:\.[0-9]+)*")
+
+
+def _version(tag: object, seq: object, label: str, *, history: bool = False) -> tuple[str, int]:
+    if not isinstance(tag, str) or not (HISTORY_TAG_RE if history else PRODUCT_TAG_RE).fullmatch(tag):
         raise ValueError(f"{label} tag is missing or malformed")
     if not isinstance(seq, int) or isinstance(seq, bool) or seq < 1:
         raise ValueError(f"{label} sequence is missing or malformed")
@@ -69,7 +73,7 @@ def _validated_skip_sequences(
     for record in records:
         if not isinstance(record, dict):
             raise ValueError("запись реестра пропусков upstream повреждена")
-        tag, seq = _version(record.get("tag"), record.get("seq"), "upstream skip")
+        tag, seq = _version(record.get("tag"), record.get("seq"), "upstream skip", history=True)
         reason = record.get("reason")
         status = record.get("status")
         expected_keys = {"tag", "seq", "status", "reason"}
@@ -256,7 +260,7 @@ def plan_publication(
         if (
             len(release_history) - 1 != upstream_seq - controlled_seq
             or len(release_history) != len(set(release_history))
-            or not all(PRODUCT_TAG_RE.fullmatch(tag) for tag in release_history)
+            or not all(HISTORY_TAG_RE.fullmatch(tag) for tag in release_history)
         ):
             raise ValueError("нельзя пропускать промежуточные версии upstream")
         skipped_sequences = _validated_skip_sequences(skip_registry, history_tags, upstream_seq)

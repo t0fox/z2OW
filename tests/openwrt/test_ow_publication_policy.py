@@ -114,6 +114,21 @@ class PublicationPolicyTests(unittest.TestCase):
         self.assertEqual((plan["tag"], plan["seq"]), ("r-86.6", 142))
         self.assertEqual(plan["product_tag"], "r-86.6")
 
+    def test_plain_patch_is_allowed_only_in_upstream_history(self) -> None:
+        upstream = upstream_manifest("r-89.1", 143)
+        upstream["history"] = [{"v": tag} for tag in ("r-86.5", "p-89", "r-89.1")]
+        registry = {"schema": 1, "skips": [
+            {"tag": "p-89", "seq": 142, "status": "included", "target": "r-89.1",
+             "reason": "Перенесены проверки стратегий."}
+        ]}
+        self.assertEqual(CONTROLLED._validated_skip_records(upstream, registry)[0]["tag"], "p-89")
+        plan = self.plan("upstream-release", upstream=upstream, skip_registry=registry)
+        self.assertEqual(plan["product_tag"], "r-89.1")
+        with self.assertRaises(ValueError):
+            MODULE._version("p-89", 142, "product")
+        with self.assertRaises(ValueError):
+            MODULE._version("p-89.", 142, "history", history=True)
+
     def test_product_release_accepts_plain_reinstall_tag_r87(self) -> None:
         advanced = upstream_manifest("r-87", 142)
         advanced["history"] = [
