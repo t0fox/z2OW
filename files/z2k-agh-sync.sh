@@ -8,7 +8,6 @@ umask 077
 ZAPRET2_DIR=${ZAPRET2_DIR:-${Z2K_ROOT:-/usr/lib/z2k}}
 SELF_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 STATE=${Z2K_AGH_STATE_DIR:-${Z2K_STATE:-/etc/z2k/state}/agh-sync}
-WA_HOSTS="whatsapp.com whatsapp.net g.whatsapp.net static.whatsapp.net mmg.whatsapp.net pps.whatsapp.net dit.whatsapp.net v.whatsapp.net crashlogs.whatsapp.net"
 MODE=${1:-sync}
 mkdir -p "$STATE" || exit 1
 # Single writer for refresh, explicit clear and uninstall.
@@ -121,10 +120,15 @@ if { [ "$was_running" = 1 ] || [ "$MODE" = remove ]; } && { [ -z "$init" ] || [ 
     result 'служба AdGuard Home не найдена; остановка отменена'; exit 1
 fi
 : > "$TMP/desired"
-if [ "$MODE" != remove ]; then
+ledger=$TMP/owned
+if [ "$MODE" = retire-whatsapp ]; then
+    schema=cleanup
+    ledger=$TMP/wa-owned
+    awk '$1 ~ /(^|[.])whatsapp[.](com|net)$/' "$TMP/owned" > "$ledger" || exit 1
+    [ -s "$ledger" ] || exit 0
+elif [ "$MODE" != remove ]; then
     hosts=$(awk -F'"' '/^HOSTS=/ {print $2; exit}' "$ZAPRET2_DIR/z2k-insta-ip-refresh.sh" 2>/dev/null)
     [ -n "$hosts" ] || { result 'не найден список доменов insta-ip'; exit 1; }
-    hosts="$hosts $WA_HOSTS"
     _adapter=${Z2K_INSTA_ADAPTER:-${Z2K_ROOT:-/usr/lib/z2k}/platform/openwrt/insta-ip.sh}
     [ -r "$_adapter" ] || { result 'адаптер DNS-записей OpenWrt не найден'; exit 1; }
     # shellcheck disable=SC1090
@@ -133,7 +137,7 @@ if [ "$MODE" != remove ]; then
     awk -v hosts="$hosts" '
         function ipv4(ip, a,n,i) {n=split(ip,a,"."); if(n!=4)return 0; for(i=1;i<=4;i++)if(a[i]!~/^[0-9]+$/||a[i]>255)return 0; return 1}
         BEGIN {n=split(hosts,h," ");for(i=1;i<=n;i++)own[h[i]]=1}
-        $1=="ip" && $2=="host" && ($3 in own) && ipv4($4) {print $3 "\t" $4}
+        $1=="ip" && $2=="host" && ($3 in own) && $3 !~ /(^|[.])whatsapp[.](com|net)$/ && ipv4($4) {print $3 "\t" $4}
     ' "$TMP/running" | sort -u > "$TMP/pins"
     # Only pinned names participate in the active comparison.
     hosts=$(awk '!seen[$1]++ {print $1}' "$TMP/pins")
@@ -249,9 +253,12 @@ else
 fi
 transform() {
     : > "$TMP/new-owned"; : > "$TMP/conflicts"
-    awk -v ledger="$TMP/owned" -v desired="$TMP/desired" \
+    awk -v ledger="$ledger" -v desired="$TMP/desired" \
         -v newledger="$TMP/new-owned" -v conflictfile="$TMP/conflicts" \
         -f "$SELF_DIR/z2k-agh-rewrites.awk" "$yaml" > "$TMP/candidate" || return 1
+    if [ "$MODE" = retire-whatsapp ]; then
+        awk '$1 !~ /(^|[.])whatsapp[.](com|net)$/' "$TMP/owned" >> "$TMP/new-owned" || return 1
+    fi
     sort -u "$TMP/new-owned" > "$TMP/sorted-owned" && mv "$TMP/sorted-owned" "$TMP/new-owned"
 }
 transform || { result 'формат rewrites не поддерживается или выключен; изменений нет'; exit 1; }

@@ -143,10 +143,33 @@ z2k_ow_insta_commit() {
         z2k_ow_insta_restart_dnsmasq
 }
 
+# В старых выпусках пять имён писались без метки в отдельный файл z2ow.
+# Произвольные имена удаляем только при наличии метки наблюдателя.
+z2k_ow_insta_retire_wa() {
+    local file="$Z2K_INSTA_HOSTS_FILE" tmp="$Z2K_INSTA_HOSTS_FILE.wa.$$" backup="$Z2K_INSTA_HOSTS_FILE.old.$$"
+    [ -s "$file" ] && [ ! -L "$file" ] || return 0
+    grep -Eq '[.]whatsapp[.](com|net)([[:space:]]|$)' "$file" || return 0
+    awk '
+        $1 ~ /^[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+$/ {
+            if (NF==2 && $2 ~ /^((web|www|graph|v)[.]whatsapp[.]com|scontent[.]whatsapp[.]net)$/) next
+            if (NF==4 && $3=="#" && $4=="z2ow-meta-observed" && $2 ~ /[.]whatsapp[.](com|net)$/) next
+        }
+        {print}
+    ' "$file" > "$tmp" || { rm -f "$tmp"; return 1; }
+    if cmp -s "$tmp" "$file"; then rm -f "$tmp"; return 0; fi
+    chmod 0644 "$tmp" && cp -p "$file" "$backup" && mv -f "$tmp" "$file" ||
+        { rm -f "$tmp" "$backup"; return 1; }
+    if ! z2k_ow_insta_commit; then
+        mv -f "$backup" "$file" && z2k_ow_insta_commit
+        return 1
+    fi
+    rm -f "$backup"
+}
+
 z2k_ow_meta_names() {
     LC_ALL=C awk '
         {host=tolower($0)}
-        length(host)<=253 && host ~ /(^|[.])(instagram[.]com|cdninstagram[.]com|fbcdn[.]net|whatsapp[.](com|net))$/ {
+        length(host)<=253 && host ~ /(^|[.])(instagram[.]com|cdninstagram[.]com|fbcdn[.]net)$/ {
             n=split(host, labels, ".")
             for (i=1;i<=n;i++)
                 if (length(labels[i])>63 || labels[i] !~ /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/) next

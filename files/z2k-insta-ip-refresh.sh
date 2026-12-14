@@ -11,7 +11,7 @@
 # bypassing DPI" and rotates a perfectly working strategy needlessly.
 #
 # This script: hits the VPS /resolve endpoint (HMAC-authenticated),
-# rewrites `ip host` entries for the 14 hostnames in HOSTS on Keenetic, and
+# rewrites `ip host` entries for the 10 hostnames in HOSTS on Keenetic, and
 # flushes stale conntrack so apps reconnect through new IPs.
 #
 # Honors:
@@ -69,31 +69,8 @@ RELAY_IP="109.120.146.246"
 SECRET=$(awk -F= '/^Z2K_RESOLVE_SECRET=/ {gsub(/[" ]/,"",$2); print $2; exit}' "$CONFIG" 2>/dev/null)
 [ -z "$SECRET" ] && SECRET="57745177a4b883471a4ddc6124a1df6fec77e790729e074ed34dc434f7cdb6f2"
 
-# Hosts we manage. Must match the VPS-side whitelist (insta apex +
-# *.instagram.com / *.cdninstagram.com suffixes).
-# WhatsApp здесь по той же причине, что и Instagram: блокировка идёт по
-# диапазону адресов, а не по имени. Замер 2026-08-05: всё, что резолвится в
-# 157.240.x, из РФ глухо, а 57.144/57.145/3.33/15.197 отвечают, и Мета отдаёт
-# то один диапазон, то другой. Чинится этим ВЕБ-клиент: мобильное приложение
-# SNI не использует и ходит по голым адресам, ему такой пин не поможет.
-#
-# Витринные домены (wa.me, whatsapp.cc/.info/.org/.tv, whatsappbrand.com из
-# списка v2fly) намеренно не берём: в работе клиента они не участвуют, а каждая
-# запись — это статический DNS на роутере, где потолок 256 и его уже однажды
-# съели пинами Discord.
-#
-# Здесь НЕТ хостов, которые install.sh уводит на наш VPS (whatsapp.com,
-# whatsapp.net, g/static/mmg/pps/dit/v.whatsapp.net, crashlogs). Иначе два
-# механизма перепишут записи друг друга по кругу: обновление адресов снимет пин
-# на релей, а следующая переустановка вернёт его обратно.
-#
-# 4pda.to здесь БЫЛ 19.08.2026 и снят в тот же день. Блокировка по адресу
-# продержалась несколько часов: до неё те же 8.6.112.0 и 8.47.69.0 давали
-# tls_handshake_timeout, после — отвечают за 100 мс. Держать домен на
-# зарубежном резолве ради временного блока незачем, а прошитые адреса
-# Cloudflare ротирует, и через недели они стали бы мёртвыми.
-# Снятие уже прошитых записей — миграция в lib/install.sh.
-HOSTS="instagram.com www.instagram.com graph.instagram.com api.instagram.com instagram.c10r.instagram.com static.cdninstagram.com scontent.cdninstagram.com static.xx.fbcdn.net scontent.xx.fbcdn.net web.whatsapp.com www.whatsapp.com scontent.whatsapp.net graph.whatsapp.com v.whatsapp.com"
+# WhatsApp использует обычный DNS. Старые адреса снимает адаптер OpenWrt.
+HOSTS="instagram.com www.instagram.com graph.instagram.com api.instagram.com i.instagram.com instagram.c10r.instagram.com static.cdninstagram.com scontent.cdninstagram.com static.xx.fbcdn.net scontent.xx.fbcdn.net"
 
 log() {
     printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$1" >>"$LOG"
@@ -147,7 +124,8 @@ if [ "${Z2K_PLATFORM:-keenetic}" = openwrt ]; then
         log "OpenWrt dnsmasq host-record backend is unavailable"
         exit 1
     fi
-    static_hosts="$HOSTS i.instagram.com"
+    z2k_ow_insta_retire_wa || exit 1
+    static_hosts="$HOSTS"
     observed_hosts=''
     if [ -f "$Z2K_META_HOSTS_FILE" ] && [ ! -L "$Z2K_META_HOSTS_FILE" ]; then
         observed_hosts=$(head -c 4096 "$Z2K_META_HOSTS_FILE" | z2k_ow_meta_names | head -n 14)
@@ -205,7 +183,7 @@ insta_add_host() {
 # VPS. Instagram не открывался, а вернуть адреса могла только ручная затравка.
 # Теперь пропавшие записи прописываются заново при первом удачном обращении.
 existing=$(insta_show_running_config \
-    | awk '/^ip host/ && ($3 ~ /(^|\.)instagram\.com$/ || $3 ~ /(^|\.)cdninstagram\.com$/ || $3 == "static.xx.fbcdn.net" || $3 == "scontent.xx.fbcdn.net" || $3 ~ /(^|\.)whatsapp\.(com|net)$/) {print}')
+    | awk '/^ip host/ && ($3 ~ /(^|\.)instagram\.com$/ || $3 ~ /(^|\.)cdninstagram\.com$/ || $3 == "static.xx.fbcdn.net" || $3 == "scontent.xx.fbcdn.net") {print}')
 if [ -z "$existing" ]; then
     log "для управляемых доменов нет записей. Новые записи появятся после проверки адресов"
 else
@@ -454,12 +432,9 @@ probe_ip_alive() {   # host ip
             path=/z2k-media-probe; expected=403; marker='Unsigned URL' ;;
         graph.instagram.com) expected=400; marker='"IGApiException"' ;;
         i.instagram.com) expected=any ;;
-        graph.whatsapp.com) expected=500; marker='"WAApiException"' ;;
         instagram.com) expected='301 https://www.instagram.com/' ;;
         api.instagram.com) path=/robots.txt; expected='301 https://api.instagram.com/robots.txt/' ;;
         www.instagram.com) path=/robots.txt; expected=200; marker='data on Instagram' ;;
-        web.whatsapp.com) path=/robots.txt; expected=200; marker='Allow: /accept' ;;
-        www.whatsapp.com|v.whatsapp.com) expected=200; marker="https://$host" ;;
         instagram.c10r.instagram.com)
             [ ! -s "$META_RANGES" ] || set -- -k
             expected=404; marker='<title>4xx Client Error</title>' ;;

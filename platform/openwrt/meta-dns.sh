@@ -65,7 +65,7 @@ dns_records() {
         $1 ~ /^[0-9]+[.][0-9]+$/ && match($0, /[[:space:]](A|AAAA)[?] /) {
             name=tolower(substr($0, RSTART+RLENGTH))
             sub(/[[:space:]].*$/, "", name); sub(/[.]$/, "", name)
-            if (length(name)>253 || name !~ /[.](instagram[.]com|cdninstagram[.]com|fbcdn[.]net|whatsapp[.](com|net))$/) next
+            if (length(name)>253 || name !~ /[.](instagram[.]com|cdninstagram[.]com|fbcdn[.]net)$/) next
             n=split(name, label, ".")
             for (i=1;i<=n;i++)
                 if (length(label[i])>63 || label[i] !~ /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/) next
@@ -120,7 +120,19 @@ observe() {
 }
 
 case "${1:-check}" in
-    check) if meta_enabled; then check; fi ;;
+    check)
+        [ ! -e "${Z2K_OW_INSTALL_LOCK:-/usr/lib/.z2k-install.lock}" ] || exit 0
+        ledger="${Z2K_AGH_STATE_DIR:-$Z2K_STATE/agh-sync}/owned"
+        if [ -s "$ledger" ] && awk '$1 ~ /(^|[.])whatsapp[.](com|net)$/ {found=1} END {exit !found}' "$ledger"; then
+            sh "$Z2K_ROOT/z2k-agh-sync.sh" retire-whatsapp || echo 'Не удалось снять привязки WhatsApp в AdGuard Home' >&2
+        fi
+        if meta_enabled; then
+            check
+        elif [ -s "$Z2K_INSTA_HOSTS_FILE" ]; then
+            z2k_ow_meta_refresh_lock || exit 1
+            trap z2k_ow_meta_refresh_unlock EXIT
+            z2k_ow_insta_retire_wa || exit 1
+        fi ;;
     observe) observe ;;
     *) exit 2 ;;
 esac

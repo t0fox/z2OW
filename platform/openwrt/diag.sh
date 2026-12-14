@@ -537,7 +537,7 @@ print_insta() {
     _dns=$(sed -n 's/^[[:space:]]*Z2K_INSTA_DNS[[:space:]]*=[[:space:]]*//p' "$_cfg" 2>/dev/null \
         | tail -1 | tr -d "'\" \t\r")
     if [ "$_dns" = 0 ]; then
-        printf 'dnsmasq addnhosts: disabled by user (static Insta/WhatsApp pins off)\n'
+        printf 'dnsmasq addnhosts: disabled by user (static Instagram pins off)\n'
     elif ! command -v "$Z2K_INSTA_UCI_BIN" >/dev/null 2>&1; then
         printf 'dnsmasq addnhosts: unavailable (uci missing)\n'
     elif z2k_ow_insta_registered; then

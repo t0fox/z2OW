@@ -70,11 +70,19 @@ bad() { FAIL=$((FAIL + 1)); printf '[FAIL] %s\n' "$1"; }
 run() { sh "$T/z2k/z2k-agh-sync.sh" "$1"; }
 
 if run sync; then ok 'расхождение DNS создаёт принадлежащие rewrites'; else bad 'расхождение DNS создаёт принадлежащие rewrites'; fi
-grep -q 'domain: instagram.com' "$T/AdGuardHome.yaml" && grep -q 'domain: whatsapp.com' "$T/AdGuardHome.yaml" \
-    && grep -q 'domain: user.example' "$T/AdGuardHome.yaml" && ok 'синхронизируются пины Instagram и WhatsApp без потери чужой записи' \
-    || bad 'синхронизируются пины Instagram и WhatsApp без потери чужой записи'
+grep -q 'domain: instagram.com' "$T/AdGuardHome.yaml" && ! grep -Eq 'domain: (g[.])?whatsapp[.](com|net)' "$T/AdGuardHome.yaml" \
+    && grep -q 'domain: user.example' "$T/AdGuardHome.yaml" && ok 'синхронизируется Instagram, WhatsApp остаётся на обычном DNS, чужие записи сохранены' \
+    || bad 'синхронизируется Instagram, WhatsApp остаётся на обычном DNS, чужие записи сохранены'
 [ -s "$T/state/agh-sync/owned" ] && ok 'журнал владения хранится в постоянном состоянии OpenWrt' || bad 'журнал владения хранится в постоянном состоянии OpenWrt'
 
+printf '    - domain: web.whatsapp.com\n      answer: 57.144.245.35\n    - domain: custom.whatsapp.net\n      answer: 192.0.2.9\n' >> "$T/AdGuardHome.yaml"
+printf 'web.whatsapp.com\t57.144.245.35\n' >> "$T/state/agh-sync/owned"
+run retire-whatsapp
+! grep -q 'domain: web.whatsapp.com' "$T/AdGuardHome.yaml" &&
+    grep -q 'domain: custom.whatsapp.net' "$T/AdGuardHome.yaml" &&
+    grep -q 'domain: instagram.com' "$T/AdGuardHome.yaml" &&
+    grep -q '^instagram.com' "$T/state/agh-sync/owned" &&
+    ok 'миграция удаляет только записи WhatsApp из журнала' || bad 'миграция переписала чужие адреса'
 before=$(wc -l < "$T/service.log")
 run sync
 [ "$(wc -l < "$T/service.log")" = "$before" ] && ok 'повторная синхронизация не перезапускает службу без изменений' \

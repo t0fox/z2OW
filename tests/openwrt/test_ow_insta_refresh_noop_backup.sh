@@ -89,7 +89,7 @@ chmod 0755 "$T/bin/curl" "$T/bin/jsonfilter" "$T/bin/uci" "$T/bin/dnsmasq-init"
 # Проверка изолирует транзакцию dnsmasq. TLS-пробы проверяет отдельный тест.
 export Z2K_IP_PROBE=0
 export INSTA_TEST_ROUTE_LOG="$T/resolver.log"
-HOSTS='instagram.com www.instagram.com graph.instagram.com api.instagram.com i.instagram.com instagram.c10r.instagram.com static.cdninstagram.com scontent.cdninstagram.com static.xx.fbcdn.net scontent.xx.fbcdn.net web.whatsapp.com www.whatsapp.com scontent.whatsapp.net graph.whatsapp.com v.whatsapp.com'
+HOSTS='instagram.com www.instagram.com graph.instagram.com api.instagram.com i.instagram.com instagram.c10r.instagram.com static.cdninstagram.com scontent.cdninstagram.com static.xx.fbcdn.net scontent.xx.fbcdn.net'
 for host in $HOSTS; do printf '57.144.245.32 %s\n' "$host"; done > "$T/state/insta-hosts"
 cp "$T/state/insta-hosts" "$T/state/before"
 : > "$T/config"
@@ -228,8 +228,10 @@ esac
 STUB
 rm -f "$T/bin/cp" "$T/state/cache"
 : > "$INSTA_TEST_ROUTE_LOG"
-printf '%s\n' 'new-edge.fbcdn.net' 'bad.fbcdn.net.attacker.example' > "$T/observed"
+printf '%s\n' 'new-edge.fbcdn.net' 'bad.fbcdn.net.attacker.example' 'media.whatsapp.net' > "$T/observed"
 printf '%s\n' '57.144.245.32 i.instagram.com' '57.144.245.30 api.instagram.com' \
+    '57.144.245.36 web.whatsapp.com' '57.144.245.37 media.whatsapp.net # z2ow-meta-observed' \
+    '57.144.245.39 www.whatsapp.com # вручную' \
     '57.144.245.22 old-edge.fbcdn.net # z2ow-meta-observed' \
     '57.144.245.21 user-edge.fbcdn.net # вручную' > "$T/state/insta-hosts"
 run_meta() {
@@ -241,6 +243,13 @@ run_meta() {
         sh "$T/refresh.sh" "$@"
 }
 run_meta refresh || bad 'частичный ответ Meta прерывает обновление'
+if grep -Fxq '57.144.245.39 www.whatsapp.com # вручную' "$T/state/insta-hosts" &&
+    ! grep -Eq '(web|media)[.]whatsapp' "$T/state/insta-hosts" &&
+    ! grep -Fq 'whatsapp.' "$INSTA_TEST_ROUTE_LOG"; then
+    ok 'сняты только прежние привязки WhatsApp, новые не запрашиваются'
+else
+    bad 'неверное владение адресами WhatsApp'
+fi
 grep -Fxq '57.144.245.34 i.instagram.com' "$T/state/insta-hosts" &&
     grep -Fxq '57.144.245.35 new-edge.fbcdn.net # z2ow-meta-observed' "$T/state/insta-hosts" &&
     ! grep -Eq 'old-edge|unasked|127[.]0[.]0[.]1' "$T/state/insta-hosts" &&
