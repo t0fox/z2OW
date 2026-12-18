@@ -392,59 +392,59 @@
   "artifacts": {
     "arm64": {
       "filename": "openwrt-rootfs-arm64.tar.gz",
-      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-edc61088bbbaf31fa9f6455129a12a68f358b5b2/openwrt-rootfs-arm64.tar.gz",
-      "sha256": "1914e9bae51d5ff1423f5c2c38bd5d7c02c80adc76174537d46ed9de8ceedceb",
-      "size_bytes": 14534577,
-      "unpacked_size_bytes": 35139306
+      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-0d6c6b1378517f6662462f447e1baa190f2d9cc8/openwrt-rootfs-arm64.tar.gz",
+      "sha256": "704e9975d3980a9cbc831235af021961252587d95f4c51f3b401de7d62361190",
+      "size_bytes": 14535473,
+      "unpacked_size_bytes": 35141905
     },
     "arm": {
       "filename": "openwrt-rootfs-arm.tar.gz",
-      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-edc61088bbbaf31fa9f6455129a12a68f358b5b2/openwrt-rootfs-arm.tar.gz",
-      "sha256": "11c6708647998ec49c06122a29fd690d4ad62b0f1c53f43e9b9e4d07feed1d06",
-      "size_bytes": 15064663,
-      "unpacked_size_bytes": 36377010
+      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-0d6c6b1378517f6662462f447e1baa190f2d9cc8/openwrt-rootfs-arm.tar.gz",
+      "sha256": "3c5d8e6ce9666ab386e88b20873d100e191fa3f3d49b5d3b329df90652139d28",
+      "size_bytes": 15065671,
+      "unpacked_size_bytes": 36379609
     },
     "x86_64": {
       "filename": "openwrt-rootfs-x86_64.tar.gz",
-      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-edc61088bbbaf31fa9f6455129a12a68f358b5b2/openwrt-rootfs-x86_64.tar.gz",
-      "sha256": "3c7c7fab663b77ae1f0aa2a893ea571b1dd0cd0b2d98f1074718942657b17c24",
-      "size_bytes": 15610834,
-      "unpacked_size_bytes": 37686678
+      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-0d6c6b1378517f6662462f447e1baa190f2d9cc8/openwrt-rootfs-x86_64.tar.gz",
+      "sha256": "14f8ce13fbb4a619ae61182e5fcc9e5054149bc9825d5f8cfc7a5a1b510154cb",
+      "size_bytes": 15611646,
+      "unpacked_size_bytes": 37689277
     },
     "x86": {
       "filename": "openwrt-rootfs-x86.tar.gz",
-      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-edc61088bbbaf31fa9f6455129a12a68f358b5b2/openwrt-rootfs-x86.tar.gz",
-      "sha256": "d43cff953c0e69764bc06677840b567edc7af0446aa3ce2cd3f66e480ba5e968",
-      "size_bytes": 15081289,
-      "unpacked_size_bytes": 36151422
+      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-0d6c6b1378517f6662462f447e1baa190f2d9cc8/openwrt-rootfs-x86.tar.gz",
+      "sha256": "09c368ac83802c295d74b197448fc800c6f065a97374eeaafb576fe5c2dcc662",
+      "size_bytes": 15082343,
+      "unpacked_size_bytes": 36154021
     },
     "mips": {
       "filename": "openwrt-rootfs-mips.tar.gz",
-      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-edc61088bbbaf31fa9f6455129a12a68f358b5b2/openwrt-rootfs-mips.tar.gz",
-      "sha256": "ca89684b8280aacd6d03e3bbf868bdf44ea42dab328d4ab1d58ae296157d2d5c",
-      "size_bytes": 14833912,
-      "unpacked_size_bytes": 40275707
+      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-0d6c6b1378517f6662462f447e1baa190f2d9cc8/openwrt-rootfs-mips.tar.gz",
+      "sha256": "ba00f8c6bdd5568d53998423227d7b6e480ff946cd63f0ecf1257dc32d4f4e34",
+      "size_bytes": 14834455,
+      "unpacked_size_bytes": 40278306
     },
     "mipsel": {
       "filename": "openwrt-rootfs-mipsel.tar.gz",
-      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-edc61088bbbaf31fa9f6455129a12a68f358b5b2/openwrt-rootfs-mipsel.tar.gz",
-      "sha256": "1a07d050db0766b8998cf10af03cde2fc7e478a3f6418ecb7632c36d004ce561",
-      "size_bytes": 14764530,
-      "unpacked_size_bytes": 40279523
+      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-0d6c6b1378517f6662462f447e1baa190f2d9cc8/openwrt-rootfs-mipsel.tar.gz",
+      "sha256": "4803b8c45450cfc6051f29b4867925ea52b7b99865a4cfa516ca954ae81d078f",
+      "size_bytes": 14765038,
+      "unpacked_size_bytes": 40282122
     },
     "riscv64": {
       "filename": "openwrt-rootfs-riscv64.tar.gz",
-      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-edc61088bbbaf31fa9f6455129a12a68f358b5b2/openwrt-rootfs-riscv64.tar.gz",
-      "sha256": "ded289c1191d657b165d69a00d93e6d74f3bdf5f544b93edd5e5dbffe8b863d3",
-      "size_bytes": 14899971,
-      "unpacked_size_bytes": 35568454
+      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-0d6c6b1378517f6662462f447e1baa190f2d9cc8/openwrt-rootfs-riscv64.tar.gz",
+      "sha256": "59799f50a8982aeec0aa79032036adb4633ec9d01b1ef131be8084fa7e3c8f19",
+      "size_bytes": 14900921,
+      "unpacked_size_bytes": 35571053
     }
   },
   "artifact": {
     "filename": "openwrt-rootfs.tar.gz",
-    "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-edc61088bbbaf31fa9f6455129a12a68f358b5b2/openwrt-rootfs.tar.gz",
-    "sha256": "d50b86956a9ef231422f28202af44bebbde96b8b1a9ebdc47d818329fa914709",
-    "size_bytes": 91372144
+    "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-0d6c6b1378517f6662462f447e1baa190f2d9cc8/openwrt-rootfs.tar.gz",
+    "sha256": "a4ab345a4835631399aaff84e9d6b6004f42fdfada35f49ab4917e7a106a5031",
+    "size_bytes": 91373081
   },
   "signing": {
     "key_id": "916b1459a03961d66af48ddb2165afbed3c0d7445f75c8b7c95adbb5fc044bae"
