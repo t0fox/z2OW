@@ -55,5 +55,12 @@ case "$OUT" in
     *) ok "когда всё сошлось, тревоги нет" ;;
 esac
 
+printf 'NFQWS2_OPT="--lua-desync=z2k_sni_fake:payload=tls_client_hello"\n' > "$SB/config"
+OUT=$(sect)
+case "$OUT" in
+    *"в конфиге         : да"*) ok "рассчитан актуальный профиль z2k_sni_fake" ;;
+    *) bad "не найден действующий профиль z2k_sni_fake" ;;
+esac
+
 printf '\nPASSED: %d\nFAILED: %d\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] && exit 0 || exit 1

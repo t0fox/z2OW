@@ -326,6 +326,7 @@ reconcile_config() {
     echo "$$" > "$_scl/pid"
     # Сохранённые настройки генератор читает из целевого файла, поэтому
     # временный начинается копией работающего.
+    local _restart=""
     _tmpcfg="$CONFIG.tcp16.$$"
     _rc=0
     if cp -p "$CONFIG" "$_tmpcfg" 2>/dev/null && (
@@ -336,8 +337,8 @@ reconcile_config() {
             command -v create_official_config >/dev/null 2>&1 || exit 1
             create_official_config "$_tmpcfg" >/dev/null 2>&1
         ); then
-        _have=0; grep -q -- "--lua-desync=z2k_sni_pick" "$CONFIG" 2>/dev/null && _have=1
-        _new=0; grep -q -- "--lua-desync=z2k_sni_pick" "$_tmpcfg" 2>/dev/null && _new=1
+        _have=0; grep -Eq -- '(^|[[:space:]"])--lua-desync=z2k_sni_(fake|pick)([:[:space:]"]|$)' "$CONFIG" 2>/dev/null && _have=1
+        _new=0; grep -Eq -- '(^|[[:space:]"])--lua-desync=z2k_sni_(fake|pick)([:[:space:]"]|$)' "$_tmpcfg" 2>/dev/null && _new=1
         if [ "$_have" = "$_new" ]; then
             echo "механизм в конфиге: $_have — пересборка не нужна"
         elif [ -r "$ZAPRET2_DIR/z2k-config-validator.sh" ] \
@@ -346,8 +347,14 @@ reconcile_config() {
             _rc=3
         elif mv -f "$_tmpcfg" "$CONFIG" 2>/dev/null; then
             echo "механизм в конфиге: было $_have, стало $_new — конфиг пересобран"
-            [ -x /opt/etc/init.d/S99zapret2 ] && /opt/etc/init.d/S99zapret2 restart 7>&- >/dev/null 2>&1 \
-                && echo "сервис перезапущен"
+            if [ "${Z2K_PLATFORM:-keenetic}" = openwrt ]; then
+                _restart="${INIT_SCRIPT:-/etc/init.d/z2k}"
+            else
+                _restart=/opt/etc/init.d/S99zapret2
+            fi
+        else
+            echo "не удалось заменить конфиг TCP16" >&2
+            _rc=1
         fi
     else
         echo "генератор конфига не отработал — работающий не трогаю" >&2
@@ -355,6 +362,15 @@ reconcile_config() {
     fi
     rm -f "$_tmpcfg" "$_tmpcfg.tmp" 2>/dev/null
     rm -rf "$_scl" 2>/dev/null
+    # На OpenWrt reload обновляет только firewall. Не запускаем остановленную службу.
+    if [ -x "$_restart" ] && { [ "${Z2K_PLATFORM:-keenetic}" != openwrt ] || "$_restart" running >/dev/null 2>&1; }; then
+        if "$_restart" restart 7>&- >/dev/null 2>&1; then
+            echo "сервис перезапущен"
+        else
+            echo "TCP16: не удалось применить конфиг к работающей службе" >&2
+            _rc=1
+        fi
+    fi
     return "$_rc"
 }
 

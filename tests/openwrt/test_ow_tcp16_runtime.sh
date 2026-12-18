@@ -26,7 +26,7 @@ cat > "$R/lib/config_official.sh" <<'EOF'
 #!/bin/sh
 create_official_config() {
     if [ "$(cat "$Z2K_TCP16_FLAG" 2>/dev/null)" = 1 ]; then
-        printf 'ENABLED=1\nNFQWS2_OPT="\n--lua-desync=z2k_sni_pick\n"\n' > "$1"
+        printf 'ENABLED=1\nNFQWS2_OPT="\n--lua-desync=z2k_sni_fake:payload=tls_client_hello\n"\n' > "$1"
     else
         printf 'ENABLED=1\nNFQWS2_OPT="\n--filter-tcp=443\n"\n' > "$1"
     fi
@@ -59,6 +59,17 @@ printf '%s\n' "$(( $(cat "${TCP16_COUNT_FILE:?}" 2>/dev/null || echo 0) + 1 ))" 
 exit "${TCP16_RESULT:-1}"
 EOF
 chmod 0755 "$R/bin/z2k-detect"
+export INIT_SCRIPT="$T/init"
+cat > "$INIT_SCRIPT" <<'EOF'
+#!/bin/sh
+case "$1" in
+    running) [ -e "$0.active" ] ;;
+    restart) echo restart >> "$0.calls" ;;
+    *) exit 2 ;;
+esac
+EOF
+chmod +x "$INIT_SCRIPT"
+: > "$T/init.active"
 
 Z2K_PLATFORM=openwrt Z2K_ROOT="$R" Z2K_ETC="$E" Z2K_TMP="$TMPROOT" \
     Z2K_BIN="$R/bin" Z2K_TCP16_PROBE="$REPO/files/z2k-tcp16-probe.sh" \
@@ -76,7 +87,10 @@ case "$(cat "$E/state/tcp16.duration" 2>/dev/null)" in
     ''|*[!0-9]*) _t_bad "probe publishes numeric duration" ;;
     *) _t_ok ;;
 esac
-assert_contains "blocked verdict regenerates canonical config" "$E/config" "--lua-desync=z2k_sni_pick"
+assert_contains "blocked verdict regenerates canonical config" "$E/config" "--lua-desync=z2k_sni_fake:payload=tls_client_hello"
+
+assert_eq "изменение профиля применено к запущенной службе ровно один раз" restart "$(cat "$T/init.calls")"
+rm -f "$T/init.active"
 
 # A check after reboot must trust persistent state and avoid a second first-run
 # probe. The full nightly/manual entry still calls z2k-tcp16-probe.sh directly.
@@ -98,7 +112,9 @@ Z2K_PLATFORM=openwrt Z2K_ROOT="$R" Z2K_ETC="$E" Z2K_TMP="$TMPROOT" \
     TCP16_COUNT_FILE="$T/count" TCP16_RESULT=0 Z2K_TCP16_WAIT_BIN=0 \
     sh "$R/platform/openwrt/tcp16-check.sh" force > "$T/nightly.log" 2>&1
 assert_eq "nightly probe refreshes clear verdict" "0" "$(cat "$E/state/tcp16.flag" 2>/dev/null)"
-assert_not_contains "clear verdict removes generated TCP16 config" "--lua-desync=z2k_sni_pick" "$(cat "$E/config")"
+assert_not_contains "clear verdict removes generated TCP16 config" "--lua-desync=z2k_sni_fake:payload=tls_client_hello" "$(cat "$E/config")"
+
+assert_eq "после остановки службы новый замер не запускает её" restart "$(cat "$T/init.calls")"
 
 # The actual OpenWrt procd command line includes TCP16 Lua, and the lifecycle
 # exposes the first successful service start plus native 03:30 scheduling.
