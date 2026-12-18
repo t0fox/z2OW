@@ -254,7 +254,9 @@ _voice_line=$(printf '%s\n' "$_voice_generated" \
     | grep -F 'key=discord_udp:' | head -1)
 assert_contains "voice: discovery-only cutoff" \
     '--out-range=-d4 --payload=discord_ip_discovery,stun' "$_voice_line"
-for _voice_arm in 1 2 3 4 5 6; do
+assert_contains "первая стратегия проверяет отправку через Lua" \
+    '--lua-desync=z2k_voice_fake:blob=quic_initial_hostingtrade_ru:repeats=6:strategy=1' "$_voice_line"
+for _voice_arm in 2 3 4 5 6 7; do
     assert_contains "voice: real datagram sent in circular arm $_voice_arm" \
         "--lua-desync=send:dir=out:strategy=$_voice_arm --lua-desync=drop:dir=out:strategy=$_voice_arm" \
         "$_voice_line"

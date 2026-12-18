@@ -485,7 +485,7 @@ const TOGGLE_DEFS = [
   { key: "category_rkn", name: "RKN",
     desc: "Обход сайтов из списков РКН по HTTPS, HTTP и QUIC. При выключении автоподбор новых доменов также не применяется." },
   { key: "category_discord_voice", name: "Discord Voice / STUN",
-    desc: "Обход для голосовых соединений Discord. Выключение убирает всю штатную обработку STUN, в том числе для звонков других приложений." },
+    desc: "Обработка Discord Voice и STUN для звонков в FaceTime, Telegram и Google Meet. Выключение отключает штатные правила для звонков. Правила UDP 443 остаются прежними." },
   // game_warp переехал в собственный раздел «WARP» (renderWarp) вместе с
   // управлением списками адресов — здесь его больше нет.
   { key: "customd", name: "Скрипты custom.d",

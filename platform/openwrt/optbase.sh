@@ -57,6 +57,7 @@ z2k_ow_optbase() {
                "quic4:quic_4.bin" \
                "quic6:quic_6.bin" \
                "quic1:quic_1.bin" \
+               "quic_initial_hostingtrade_ru:quic_initial_hostingtrade_ru.bin" \
                "quic_rutracker:quic_initial_rutracker_org.bin" \
                "quic_initial_steamcommunity_com:quic_initial_steamcommunity_com.bin" \
                "tls_clienthello_www_sferum_ru:tls_clienthello_www_sferum_ru.bin" \
