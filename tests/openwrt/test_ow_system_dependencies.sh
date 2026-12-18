@@ -41,7 +41,15 @@ apk() {
 }
 
 opkg() {
-    case "$1 $2" in
+    case "$1 ${2:-}" in
+        'list-installed curl') printf 'curl - 8.19.0-r2\n'; return 0 ;;
+        'list-upgradable ')
+            printf 'libcurl4 - 8.12.1-r1 - %s\n' "${LIBCURL_CANDIDATE:-8.18.0-r1}"
+            return 0 ;;
+        'upgrade libcurl4')
+            printf '%s\n' "$*" >> "$T/packages.log"
+            [ "${LIBCURL_REPAIR:-0}" != 1 ] || touch "$T/curl-works"
+            return 0 ;;
         'status tcpdump')
             [ "$TCPDUMP_INSTALLED" = 1 ] && printf 'Status: install ok installed\n'
             return 0
@@ -95,6 +103,28 @@ for Z2K_PACKAGE_MANAGER in apk opkg; do
             ;;
     esac
 done
+
+# RouteRich может сохранить старую libcurl4 после установки нового клиента.
+LIBCURL_CANDIDATE=8.19.0-r2 LIBCURL_REPAIR=1
+rm -f "$T/curl-works"
+: > "$T/packages.log"
+(set -eu; z2k_ow_system_dependencies) && curl --version && _t_ok || _t_bad "обновление libcurl4 не восстановило curl"
+assert_contains "подбирается версия библиотеки установленного клиента" "$T/packages.log" 'upgrade libcurl4'
+assert_not_contains "исправный клиент не переустанавливается" "$T/packages.log" '--force-reinstall'
+: > "$T/packages.log"
+(set -eu; z2k_ow_system_dependencies) || _t_bad "повторная установка с исправным curl"
+assert_not_contains "исправный curl не требует обновления библиотеки" "$T/packages.log" 'upgrade libcurl4'
+LIBCURL_REPAIR=0
+rm -f "$T/curl-works"
+: > "$T/packages.log"
+(set -eu; z2k_ow_system_dependencies) || _t_bad "не сработала переустановка после обновления библиотеки"
+assert_contains "после безрезультатного обновления переустанавливается curl" "$T/packages.log" '--force-reinstall install curl'
+LIBCURL_CANDIDATE=8.20.0-r1
+rm -f "$T/curl-works"
+: > "$T/packages.log"
+(set -eu; z2k_ow_system_dependencies) || _t_bad "не сработала переустановка при несовпадении версий"
+assert_not_contains "чужая версия библиотеки не устанавливается" "$T/packages.log" 'upgrade libcurl4'
+assert_contains "при несовпадении версий переустанавливается клиент" "$T/packages.log" '--force-reinstall install curl'
 
 # opkg завершает настройку успешно распакованных пакетов даже при общем отказе.
 rm -f "$SYS/etc/init.d/lighttpd" "$T/lighttpd-installed" "$T/lighttpd.log"

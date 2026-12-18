@@ -201,7 +201,9 @@ done
 # Full regeneration must preserve switches, including a second regeneration.
 printf 'ENABLED=0\nDISABLE_IPV6=1\nZ2K_CATEGORY_YOUTUBE=0\nZ2K_CATEGORY_RKN=0\nZ2K_CATEGORY_DISCORD_VOICE=0\nZ2K_QUIC_OFF=1\nZ2K_YT_QUIC_OFF=1\n' > "$MOCK_ZAPRET2/config"
 for pass in 1 2; do
- create_official_config "$MOCK_ZAPRET2/config" >/dev/null 2>&1
+ (unset saved_Z2K_TG_UDP_RELAY; set -u; create_official_config "$MOCK_ZAPRET2/config") >/dev/null
+ assert_eq "пересборка с set -u без устаревшего флага Telegram, проход $pass" 0 "$?"
+ assert_not_contains "устаревший флаг UDP не возвращается в конфиг" 'Z2K_TG_UDP_RELAY=' "$(cat "$MOCK_ZAPRET2/config")"
  for key in YOUTUBE RKN DISCORD_VOICE; do
   assert_eq "preserve $key on regeneration $pass" 0 "$(safe_config_read "Z2K_CATEGORY_$key" "$MOCK_ZAPRET2/config" missing)"
  done

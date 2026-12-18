@@ -144,7 +144,7 @@ _ow_diag_fw_settings() {
     [ -r "$_cfg" ] || return 0
     while IFS='=' read -r key val; do
         case "$key" in
-            Z2K_GV_SERVER_REPLY2|Z2K_CATEGORY_YOUTUBE|DISABLE_CUSTOM|Z2K_CATEGORY_DISCORD_VOICE|DESYNC_MARK|NFQWS2_PORTS_TCP|NFQWS2_PORTS_UDP|NFQWS2_TCP_PKT_OUT|NFQWS2_TCP_PKT_IN|NFQWS2_UDP_PKT_OUT|NFQWS2_UDP_PKT_IN)
+            DISABLE_IPV6|Z2K_GV_SERVER_REPLY2|Z2K_CATEGORY_YOUTUBE|DISABLE_CUSTOM|Z2K_CATEGORY_DISCORD_VOICE|DESYNC_MARK|NFQWS2_PORTS_TCP|NFQWS2_PORTS_UDP|NFQWS2_TCP_PKT_OUT|NFQWS2_TCP_PKT_IN|NFQWS2_UDP_PKT_OUT|NFQWS2_UDP_PKT_IN)
                 val=${val#\"}; val=${val%\"}
                 case "$val" in *[!0-9a-fA-Fx,-]*) continue ;; esac
                 export "$key=$val" ;;
@@ -219,6 +219,25 @@ _ow_diag_preflight() {
     return 0
 }
 
+# По одному правилу на активные протокол, направление и семейство адресов.
+_ow_diag_rule_count() {
+    local _out _in _actual _expected=0
+    _out=$(_ow_diag_queue_stats postnat "$1")
+    _in=$(_ow_diag_queue_stats prenat "$1")
+    case "${_out%% *}/${_in%% *}" in *unavailable*) return 0 ;; esac
+    _actual=$((${_out%% *} + ${_in%% *}))
+    if [ -n "${NFQWS2_PORTS_TCP-443}" ]; then
+        [ "${NFQWS2_TCP_PKT_OUT:-1}" = 0 ] || _expected=$((_expected + 1))
+        [ "${NFQWS2_TCP_PKT_IN:-1}" = 0 ] || _expected=$((_expected + 1))
+    fi
+    if [ -n "${NFQWS2_PORTS_UDP-443}" ]; then
+        [ "${NFQWS2_UDP_PKT_OUT:-1}" = 0 ] || _expected=$((_expected + 1))
+        [ "${NFQWS2_UDP_PKT_IN:-1}" = 0 ] || _expected=$((_expected + 1))
+    fi
+    [ "${DISABLE_IPV6:-0}" = 1 ] || _expected=$((_expected * 2))
+    [ "$_actual" -ge "$_expected" ] || _add "NFQUEUE: правил $_actual, ожидается $_expected"
+}
+
 print_health() {
     local issues="" nfq warp_on tg_pid expected=1
     local _warp_probe _warp_runtime_ready _warp_route_ready _warp_runtime_state _qnum _out_path _in_path
@@ -244,7 +263,8 @@ print_health() {
         expected=3
     fi
     [ "$nfq" -eq "$expected" ] 2>/dev/null || _add "nfqws2: процессов $nfq, ожидается $expected"
-    # Вместо фиксированного числа правил проверяем реальные протоколы и очереди.
+    _ow_diag_rule_count "$_qnum"
+    # Число правил само по себе не подтверждает наличие каждого протокола.
     if [ -r "$Z2K_ADAPTER_DIR/firewall.sh" ] && [ "$_out_path/$_in_path" = reachable/reachable ]; then
         (
             . "$Z2K_ADAPTER_DIR/firewall.sh" || exit 1
