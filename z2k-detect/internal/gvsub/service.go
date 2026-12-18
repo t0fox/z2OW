@@ -87,7 +87,7 @@ func (s *Service) OnDNS(name string, addrs []netip.Addr) <-chan struct{} {
 		}
 		if providerCache(name, a) {
 			delete(s.published, a)
-		} else if !youtubeCacheName(name) {
+		} else if isGoogle(a) && !youtubeCacheName(name) {
 			s.published[a] = struct{}{}
 		}
 		e := s.known[a]
@@ -95,7 +95,11 @@ func (s *Service) OnDNS(name string, addrs []netip.Addr) <-chan struct{} {
 			e = &entry{}
 			s.known[a] = e
 		}
-		e.seen, e.name = now, name
+		e.seen = now
+		// Keep the provider exclusion when a shared IP appears under another name.
+		if providerCache(name, a) || !providerCache(e.name, a) {
+			e.name = name
+		}
 		// Provider answers themselves: neither preflight nor readiness probes.
 		if isGoogle(a) && (e.checked.IsZero() || now.Sub(e.checked) >= CacheTTL) {
 			waits = append(waits, s.startLocked(a))
@@ -252,7 +256,7 @@ func (s *Service) Restore() int {
 		}
 		if s.known[a] == nil {
 			s.known[a] = &entry{seen: k.Seen, name: k.Name}
-			if !youtubeCacheName(k.Name) && !providerCache(k.Name, a) {
+			if isGoogle(a) && !youtubeCacheName(k.Name) && IsTarget(k.Name) && !s.whitelisted(k.Name) {
 				s.published[a] = struct{}{}
 			}
 			n++
