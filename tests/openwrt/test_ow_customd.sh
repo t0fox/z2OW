@@ -127,7 +127,36 @@ zapret_apply_firewall() {
     [ "$_rebuild_fixture" = 1 ] || return 0
     cp "$T/nft.postnat.before" "$T/nft.postnat"
 }
+# Со штатными настройками вместе с custom.d применяются две отдельные
+# таблицы видео. Не разрешаем этим транзакциям менять основную таблицу.
+unset Z2K_GV_SERVER_REPLY2 Z2K_CATEGORY_YOUTUBE NFQWS2_OPT
+ifstatus() { printf '%s\n' '{"l3_device":"br-lan"}'; }
+jsonfilter() { sed -n 's/.*"l3_device":"\([^"]*\)".*/\1/p'; }
 nft() {
+    case "$*" in
+        "list table inet z2k_gvsub"|"list table inet z2k_preflight")
+            [ -s "$T/nft.$4" ] && cat "$T/nft.$4"
+            return $?
+            ;;
+        "-f -")
+            cat > "$T/nft.batch" || return 1
+            _video_table=$(awk '
+                NR == 1 {name = $4}
+                $2 == "chain" {sub(/; policy accept; }$/, "")}
+                $3 != "inet" || $4 != name || /;/ {exit 1}
+                $1 == "delete" && $2 == "table" && NR == 1 {next}
+                $1 == "add" && $2 == "table" {added++; next}
+                $1 == "add" && ($2 == "chain" || $2 == "rule") {next}
+                {exit 1}
+                END {if (added != 1) exit 1; print name}
+            ' "$T/nft.batch") || return 1
+            case "$_video_table" in
+                z2k_gvsub|z2k_preflight) mv "$T/nft.batch" "$T/nft.$_video_table" ;;
+                *) return 1 ;;
+            esac
+            return $?
+            ;;
+    esac
     case "$1 $2 $3 $4 $5 $6" in
         "-a list chain inet zapret2 postnat") cat "$T/nft.postnat" ;;
         "insert rule inet zapret2 postnat position")
@@ -202,6 +231,8 @@ EOF
 : > "$T/nft.calls"
 DISABLE_CUSTOM=0; export DISABLE_CUSTOM
 z2k_ow_fw_apply && _t_ok || _t_bad "custom.d guards applied with stock firewall"
+assert_contains "Наблюдатель DNS использует собственную очередь" "$T/nft.z2k_gvsub" "queue num 210 bypass"
+assert_contains "Правило NAT для видео вынесено из zapret2" "$T/nft.z2k_preflight" "tcp dport 443 masquerade"
 _discord_guard=$(grep -nF '@ih,0,32 0x10046' "$T/nft.postnat" | grep -F 'customd overlap guard' | cut -d: -f1 | head -1)
 _discord_core=$(grep -nF 'ct original packets 0-8' "$T/nft.postnat" | cut -d: -f1 | head -1)
 [ -n "$_discord_guard" ] && [ -n "$_discord_core" ] && [ "$_discord_guard" -lt "$_discord_core" ] \
@@ -225,6 +256,9 @@ assert_eq "three customd exact guards installed" "3" "$(grep -c 'customd overlap
 # Applying the same adapter path without a firewall rebuild is idempotent.
 _rebuild_fixture=0
 z2k_ow_fw_apply && _t_ok || _t_bad "custom.d guard reapply"
+for _table in z2k_gvsub z2k_preflight; do
+    assert_contains "Повторное применение заменяет таблицу $_table" "$T/nft.$_table" "delete table inet $_table"
+done
 assert_eq "guard reapply adds no duplicate rules" "3" "$(grep -c 'customd overlap guard' "$T/nft.postnat")"
 
 # With the user toggle off, remove adapter-owned guards without touching core

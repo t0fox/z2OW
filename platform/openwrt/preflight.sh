@@ -25,7 +25,7 @@ z2k_ow_preflight_native_v6() {
         awk '
             $1 == "table" {
                 relevant = ($2 == "ip6" || $2 == "inet")
-                if ($2 == "inet" && $3 == "fw4") fw4 = 1
+                if ($2 == "inet" && $3 == "fw4") has_fw4_table = 1
             }
             $1 == "z2k-ruleset-complete" {complete = 1}
             relevant {
@@ -33,7 +33,7 @@ z2k_ow_preflight_native_v6() {
                 if (/meta nfproto ipv4[[:space:]]/) next
                 if (/(^|[[:space:]])(masquerade|snat)([[:space:]]|$)/) nat = 1
             }
-            END {exit !(complete && fw4 && !nat)}
+            END {exit !(complete && has_fw4_table && !nat)}
         '
 }
 
