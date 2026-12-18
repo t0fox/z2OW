@@ -10,7 +10,6 @@ Z2K_INSTA_UCI_BIN="${Z2K_INSTA_UCI_BIN:-uci}"
 Z2K_INSTA_DNSMASQ_INIT="${Z2K_INSTA_DNSMASQ_INIT:-/etc/init.d/dnsmasq}"
 Z2K_META_PENDING="${Z2K_META_PENDING:-${Z2K_INSTA_HOSTS_FILE%/*}/meta-dns-pending}"
 Z2K_META_HOSTS_FILE="${Z2K_META_HOSTS_FILE:-${Z2K_RUN:-/tmp/z2k/runtime}/meta-sni/hosts}"
-Z2K_META_DNS_EVENTS_DIR="${Z2K_META_DNS_EVENTS_DIR:-${Z2K_RUN:-/tmp/z2k/runtime}/meta-dns-events}"
 
 z2k_ow_meta_refresh_lock() {
     local lock="${Z2K_RUN:-${Z2K_INSTA_HOSTS_FILE%/*}}/meta-refresh.lock"

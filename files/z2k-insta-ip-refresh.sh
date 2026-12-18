@@ -10,9 +10,8 @@
 # which the autocircular failure detector reads as "strategy not
 # bypassing DPI" and rotates a perfectly working strategy needlessly.
 #
-# This script: hits the VPS /resolve endpoint (HMAC-authenticated),
-# checks the 9 hostnames in HOSTS plus eligible media names on OpenWrt, and
-# flushes stale conntrack so apps reconnect through new IPs.
+# OpenWrt проверяет 9 базовых имён и до четырёх имён медиа из SNI.
+# При замене адреса скрипт очищает старые записи conntrack.
 #
 # Honors:
 #  - Z2K_INSTA_IP_REFRESH=0 in /opt/zapret2/config  →  skip
@@ -140,7 +139,11 @@ if [ "${Z2K_PLATFORM:-keenetic}" = openwrt ]; then
             awk -v pool="$static_hosts $observed_hosts" '
                 BEGIN {n=split(pool,h,/[[:space:]]+/); for(i=1;i<=n;i++) eligible[h[i]]=1}
                 $1 in eligible' | head -n 13)
-        [ -n "$HOSTS" ] || exit 0
+        if [ -z "$HOSTS" ]; then
+            # Все имена уже вышли из окна. Не планируем новые повторы.
+            rm -f "$Z2K_META_PENDING" || exit 1
+            exit 0
+        fi
     else
         HOSTS=$(printf '%s\n' $static_hosts $observed_hosts | awk '
             BEGIN {bytes=12}

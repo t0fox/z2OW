@@ -1,12 +1,7 @@
--- Проверяем обёртку circular с событиями SNI и DNS без nfqws2.
+-- Проверяем обёртку circular с событиями SNI без nfqws2.
 local output = assert(os.getenv("Z2K_META_HOSTS_FILE"))
-local pending, dns_poll = nil, nil
+local pending
 function timer_set(name, callback, milliseconds, oneshot)
-  if name == "z2k_meta_dns" then
-    assert(milliseconds > 0 and not oneshot)
-    dns_poll = callback
-    return
-  end
   assert(name and milliseconds > 0 and oneshot and not pending)
   pending = callback
 end
@@ -82,51 +77,17 @@ observe("test-gateway.instagram.com")
 observe("i-fallback.instagram.com")
 observe("img.video-a.fbcdn.net")
 observe("api-edge.whatsapp.com", "quic_initial")
+observe("instagram.c10r.instagram.com")
+observe("video-test.instagram.com")
+assert(not pending, "служебное имя попало в окно медиа")
 observe(long_name)
-for i = 1, 9 do observe("service-" .. i .. ".instagram.com") end
+observe("static-three.fbcdn.net")
+observe("scontent-four.cdninstagram.com")
 publish()
-local expected = {"test-gateway.instagram.com", "i-fallback.instagram.com", "graph-fallback.instagram.com"}
-for i = 9, 1, -1 do expected[#expected + 1] = "service-" .. i .. ".instagram.com" end
-expected[#expected + 1] = long_name
-expected[#expected + 1] = "video-two.edge.fbcdn.net"
-assert(read_output() == table.concat(expected, "\n") .. "\n", "три имени приложения и одиннадцать последних имён")
-
-local dns_dir = assert(os.getenv("Z2K_META_DNS_EVENTS_DIR"))
-local function event_session(value)
-  local f = assert(io.open(dns_dir .. "/session", "w"))
-  assert(f:write(value, "\n"))
-  f:close()
-end
-local function event_file(slot, content)
-  local f = assert(io.open(dns_dir .. "/events." .. slot, "w"))
-  assert(f:write(content))
-  f:close()
-end
-
-event_session("1-2-3")
--- Эти имена уже есть в окне после SNI.
-event_file(1, "1-2-3 2 service-5.instagram.com\n")
-event_file(0, "1-2-3 1 service-4.instagram.com\n")
-assert(dns_poll)
-dns_poll()
-assert(not pending, "повтор DNS переставил имена из SNI")
--- После вытеснения следующее наблюдение возвращает имя в окно.
-for i = 1, 11 do observe("new-" .. i .. ".instagram.com") end
+local expected = {"scontent-four.cdninstagram.com", "static-three.fbcdn.net",
+                  long_name, "video-two.edge.fbcdn.net"}
+assert(read_output() == table.concat(expected, "\n") .. "\n", "лимит окна не соблюдён")
+observe("scontent-one.cdninstagram.com")
 publish()
-event_file(0, "1-2-3 3 service-4.instagram.com\n1-2-3 4 service-5.instagram.com")
-dns_poll()
-publish()
-assert(read_output():find("graph%-fallback%.instagram%.com\nservice%-4%.instagram%.com\n"))
-dns_poll()
-assert(not pending, "неполная или уже обработанная строка вызвала запись")
-event_session("1-2-4")
-event_file(1, "1-2-4 1 service-5.instagram.com\n")
-dns_poll()
-publish()
-assert(read_output():find("graph%-fallback%.instagram%.com\nservice%-5%.instagram%.com\n"))
-
-for i=1,6 do observe("video-" .. i .. ".xx.fbcdn.net") end
-publish()
-local output_hosts = read_output()
-assert(output_hosts:find("video-3.xx.fbcdn.net",1,true) and not output_hosts:find("video-2.xx.fbcdn.net",1,true))
-print("[PASS] Имена Meta из SNI и DNS попадают в общее окно")
+assert(read_output():match("^scontent%-one%.cdninstagram%.com\n"), "вытесненное имя не вернулось")
+print("[PASS] Окно SNI содержит до четырёх медиаимён Meta")

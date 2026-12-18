@@ -29,9 +29,9 @@ grep -rl 'procd_set_param command' "$REPO/platform/openwrt/files/etc/init.d/z2k-
     && _t_ok || _t_bad "владелец панели — не init.d/z2k-webpanel"
 _init="$REPO/platform/openwrt/files/etc/init.d/z2k"
 assert_eq "nfqws2 зарегистрирован в procd один раз" 1 "$(grep -cF 'procd_set_param command "$Z2K_NFQWS2" ' "$_init")"
-assert_eq "наблюдатель DNS Meta зарегистрирован в procd один раз" 1 \
+assert_eq "наблюдатель DNS Meta не запускается" 0 \
     "$(grep -cF 'procd_set_param command /bin/sh "$Z2K_ROOT/platform/openwrt/meta-dns.sh" observe' "$_init")"
-assert_eq "init.d/z2k объявляет по одному процессу nfqws2 и наблюдения Meta" 2 \
+assert_eq "init.d/z2k напрямую объявляет только nfqws2" 1 \
     "$(grep -c 'procd_set_param command' "$_init")"
 _n="$(grep -c 'procd_set_param command' "$REPO/platform/openwrt/tg.sh" 2>/dev/null)"
 assert_eq "tg command ровно один" "1" "$(printf '%s' "$_n" | tr -d ' ')"

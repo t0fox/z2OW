@@ -274,6 +274,15 @@ else
     bad 'целевой повтор повредил записи или запросил лишние имена'
 fi
 
+printf '%s\n' 'instagram.c10r.instagram.com' 'video-removed.fbcdn.net' > "$T/state/pending"
+: > "$INSTA_TEST_ROUTE_LOG"
+run_meta retry || bad 'удаление устаревшего списка повторов'
+if [ ! -e "$T/state/pending" ] && [ ! -s "$INSTA_TEST_ROUTE_LOG" ]; then
+    ok 'устаревший список повторов удалён без обращения к сети'
+else
+    bad 'остались повторы для имён вне окна'
+fi
+
 # Обновление с проверкой сертификата и подстановкой запасного адреса CDN.
 export Z2K_IP_PROBE=1
 cat > "$T/bin/curl" <<'STUB'

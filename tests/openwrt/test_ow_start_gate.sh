@@ -156,11 +156,9 @@ assert_contains "happy rc 0" "$T/calls" "rc=0"
 assert_contains "happy instance" "$T/calls" "instance:z2k"
 assert_contains "nfqws получает путь состояния GVSUB и каталоги Lua" "$T/calls" \
     "param:env Z2K_GVSUB_STATUS=$T/tmp/gvsub.json Z2K_STATE_DIR_OVERRIDE=$T/etc/autocircular Z2K_AUTOCIRCULAR_FALLBACK_OVERRIDE=$T/tmp/autocircular"
-assert_contains "procd запускает отдельный наблюдатель DNS Meta" "$T/calls" "instance:meta-dns"
-assert_contains "procd запускает скрипт наблюдателя в режиме observe" "$T/calls" \
-    "param:command /bin/sh $Z2K_ROOT/platform/openwrt/meta-dns.sh observe"
-assert_contains "nfqws получает пути общего окна Meta" "$T/calls" \
-    "Z2K_META_HOSTS_FILE=$T/run/meta-sni/hosts Z2K_META_DNS_EVENTS_DIR=$T/run/meta-dns-events"
+assert_not_contains "нет отдельного процесса наблюдения DNS Meta" "$T/calls" "instance:meta-dns"
+assert_not_contains "нет обмена событиями DNS через каталог" "$T/calls" "Z2K_META_DNS_EVENTS_DIR"
+assert_contains "nfqws получает путь окна SNI" "$T/calls" "Z2K_META_HOSTS_FILE=$T/run/meta-sni/hosts"
 assert_contains "nfqws получает каталог заданий" "$T/calls" "Z2K_MEDIA_DIR=$T/run/media"
 [ -f "$T/run/media/receipt" ] && _t_ok || _t_bad "квитанция задания не создана"
 assert_contains "happy tg" "$T/calls" "tg:1"

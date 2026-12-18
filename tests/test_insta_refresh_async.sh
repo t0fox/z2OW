@@ -148,10 +148,10 @@ esac
 
 # --- 6. Комментарий не врёт про число хостов ----------------------------------
 _n=$(grep -m1 '^HOSTS=' "$REFRESH" | sed 's/HOSTS=//; s/"//g' | tr ' ' '\n' | grep -c .)
-if grep -q "the $_n hostnames" "$REFRESH" || grep -q "$_n hostnames" "$REFRESH"; then
+if grep -q "$_n базовых имён" "$REFRESH"; then
     ok "в шапке скрипта указано верное число хостов ($_n)"
 else
-    no "число хостов в комментарии" "$_n" "$(grep -oE '[0-9]+ insta hostnames|[0-9]+ hostnames' "$REFRESH" | head -1)"
+    no "число хостов в комментарии" "$_n" "$(grep -oE '[0-9]+ базовых имён' "$REFRESH" | head -1)"
 fi
 
 printf '\nPASSED: %d\nFAILED: %d\n' "$PASS" "$FAIL"
