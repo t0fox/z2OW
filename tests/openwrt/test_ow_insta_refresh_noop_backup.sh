@@ -89,7 +89,7 @@ chmod 0755 "$T/bin/curl" "$T/bin/jsonfilter" "$T/bin/uci" "$T/bin/dnsmasq-init"
 # Проверка изолирует транзакцию dnsmasq. TLS-пробы проверяет отдельный тест.
 export Z2K_IP_PROBE=0
 export INSTA_TEST_ROUTE_LOG="$T/resolver.log"
-HOSTS='instagram.com www.instagram.com graph.instagram.com api.instagram.com i.instagram.com instagram.c10r.instagram.com static.cdninstagram.com scontent.cdninstagram.com static.xx.fbcdn.net scontent.xx.fbcdn.net'
+HOSTS='instagram.com www.instagram.com graph.instagram.com api.instagram.com i.instagram.com static.cdninstagram.com scontent.cdninstagram.com static.xx.fbcdn.net scontent.xx.fbcdn.net'
 for host in $HOSTS; do printf '57.144.245.32 %s\n' "$host"; done > "$T/state/insta-hosts"
 cp "$T/state/insta-hosts" "$T/state/before"
 : > "$T/config"
@@ -214,7 +214,7 @@ case "$url" in
         printf '%s\n' "$body" >> "$INSTA_TEST_ROUTE_LOG"
         case "$body" in
             *'"i.instagram.com"'*)
-                printf '%s\n' '{"results":{"i.instagram.com":["57.144.245.34"],"new-edge.fbcdn.net":["57.144.245.35"],"unasked.fbcdn.net":["57.144.245.36"],"api.instagram.com":["127.0.0.1"]}}' ;;
+                printf '%s\n' '{"results":{"i.instagram.com":["57.144.245.34"],"video-edge.fbcdn.net":["57.144.245.35"],"unasked.fbcdn.net":["57.144.245.36"],"api.instagram.com":["127.0.0.1"]}}' ;;
             *) printf '%s\n' '{"results":{"old-edge.fbcdn.net":["57.144.245.37"],"api.instagram.com":["57.144.245.38"]}}' ;;
         esac ;;
     *'?name='*)
@@ -228,7 +228,7 @@ esac
 STUB
 rm -f "$T/bin/cp" "$T/state/cache"
 : > "$INSTA_TEST_ROUTE_LOG"
-printf '%s\n' 'new-edge.fbcdn.net' 'bad.fbcdn.net.attacker.example' 'media.whatsapp.net' > "$T/observed"
+printf '%s\n' 'video-edge.fbcdn.net' 'bad.fbcdn.net.attacker.example' 'media.whatsapp.net' > "$T/observed"
 printf '%s\n' '57.144.245.32 i.instagram.com' '57.144.245.30 api.instagram.com' \
     '57.144.245.36 web.whatsapp.com' '57.144.245.37 media.whatsapp.net # z2ow-meta-observed' \
     '57.144.245.39 www.whatsapp.com # вручную' \
@@ -251,28 +251,89 @@ else
     bad 'неверное владение адресами WhatsApp'
 fi
 grep -Fxq '57.144.245.34 i.instagram.com' "$T/state/insta-hosts" &&
-    grep -Fxq '57.144.245.35 new-edge.fbcdn.net # z2ow-meta-observed' "$T/state/insta-hosts" &&
+    grep -Fxq '57.144.245.35 video-edge.fbcdn.net # z2ow-meta-observed' "$T/state/insta-hosts" &&
     ! grep -Eq 'old-edge|unasked|127[.]0[.]0[.]1' "$T/state/insta-hosts" &&
     grep -Fxq '57.144.245.21 user-edge.fbcdn.net # вручную' "$T/state/insta-hosts" &&
     grep -Fxq '57.144.245.30 api.instagram.com' "$T/state/insta-hosts" \
     && ok 'проверенные имена обновлены, снята только истёкшая запись z2ow' \
     || bad 'нарушено обновление или владение записями Meta'
 grep -Fq '?name=api.instagram.com' "$INSTA_TEST_ROUTE_LOG" &&
-    ! grep -Eq '[?]name=(i[.]instagram[.]com|new-edge[.]fbcdn[.]net)' "$INSTA_TEST_ROUTE_LOG" &&
+    ! grep -Eq '[?]name=(i[.]instagram[.]com|video-edge[.]fbcdn[.]net)' "$INSTA_TEST_ROUTE_LOG" &&
     grep -Fxq 'api.instagram.com' "$T/state/pending" &&
-    ! grep -Eq '^(i[.]instagram[.]com|new-edge[.]fbcdn[.]net)$' "$T/state/pending" \
+    ! grep -Eq '^(i[.]instagram[.]com|video-edge[.]fbcdn[.]net)$' "$T/state/pending" \
     && ok 'DoH и очередь повтора охватывают только имена без подходящего ответа' \
     || bad 'DoH или очередь повтора повторно использует успешно обновлённое имя'
 : > "$INSTA_TEST_ROUTE_LOG"
 run_meta retry || bad 'целевой повтор Meta завершился ошибкой'
 if grep -Fxq '57.144.245.38 api.instagram.com' "$T/state/insta-hosts" &&
-   grep -Fxq '57.144.245.35 new-edge.fbcdn.net # z2ow-meta-observed' "$T/state/insta-hosts" &&
-   ! grep -Eq 'old-edge|new-edge|"i[.]instagram[.]com"' "$INSTA_TEST_ROUTE_LOG" &&
+   grep -Fxq '57.144.245.35 video-edge.fbcdn.net # z2ow-meta-observed' "$T/state/insta-hosts" &&
+   ! grep -Eq 'old-edge|video-edge|"i[.]instagram[.]com"' "$INSTA_TEST_ROUTE_LOG" &&
    ! grep -Fxq 'api.instagram.com' "$T/state/pending"; then
     ok 'целевой повтор обновил нужное имя и сохранил действующие записи'
 else
     bad 'целевой повтор повредил записи или запросил лишние имена'
 fi
+
+# Обновление с проверкой сертификата и подстановкой запасного адреса CDN.
+export Z2K_IP_PROBE=1
+cat > "$T/bin/curl" <<'STUB'
+#!/bin/sh
+body= url= pinned=
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --data) body="$2"; shift 2 ;;
+        --resolve) pinned="$2"; shift 2 ;;
+        -k|--insecure) echo insecure >> "$INSTA_TEST_ROUTE_LOG"; exit 60 ;;
+        https://*) url="$1"; shift ;;
+        *) shift ;;
+    esac
+done
+case "$url" in
+    https://109.120.146.246.nip.io:9443/resolve)
+        echo "$body" >> "$INSTA_TEST_ROUTE_LOG"
+        echo '{"results":{"i.instagram.com":["57.144.245.34","57.144.245.31"],"scontent-new.cdninstagram.com":["57.144.245.40"],"scontent-fra9-1.cdninstagram.com":["57.144.245.41"],"scontent-arn2-1.cdninstagram.com":["57.144.245.42"],"video-other.fbcdn.net":["57.144.245.43"]}}' ;;
+    *'?name='*) exit 22 ;;
+    *)
+        echo "$pinned" >> "$INSTA_TEST_ROUTE_LOG"
+        [ "${INSTA_OUTAGE:-0}" = 0 ] || exit 28
+        case "$pinned" in
+            scontent-new.cdninstagram.com:443:57.144.245.41) echo '0.1 60' ;;
+            scontent-new.cdninstagram.com:443:57.144.245.42|i.instagram.com:443:57.144.245.34|i.instagram.com:443:57.144.245.31) echo '0.1 0' ;;
+            *) echo '0 0' ;;
+        esac ;;
+esac
+STUB
+: > "$INSTA_TEST_ROUTE_LOG"
+printf '%s\n' 'arbitrary.fbcdn.net' 'video-1-netseer-ipaddr-assoc.fbcdn.net' \
+    'scontent-new.cdninstagram.com' 'video-other.fbcdn.net' 'static-a.fbcdn.net' \
+    'video-b.fbcdn.net' 'video-fifth.fbcdn.net' > "$T/observed"
+printf '%s\n' '57.144.245.32 i.instagram.com' '57.144.245.30 i.instagram.com' \
+    '57.144.245.37 instagram.c10r.instagram.com' '57.144.245.39 instagram.c10r.instagram.com # вручную' \
+    '57.144.245.23 video-old.fbcdn.net' '57.144.245.24 video-old.fbcdn.net # z2ow-meta-observed' > "$T/state/insta-hosts"
+run_meta refresh || bad 'проверка резервных адресов завершилась ошибкой'
+if [ "$(grep -c ' i.instagram.com$' "$T/state/insta-hosts")" = 1 ] &&
+    grep -Fxq '57.144.245.34 i.instagram.com' "$T/state/insta-hosts" &&
+    grep -Fxq '57.144.245.42 scontent-new.cdninstagram.com # z2ow-meta-observed' "$T/state/insta-hosts" &&
+    grep -Fxq 'scontent-new.cdninstagram.com:443:57.144.245.41' "$INSTA_TEST_ROUTE_LOG" &&
+    ! grep -Eq 'fra9-1|arn2-1|hel3-1|245[.]41 ' "$T/state/insta-hosts"; then
+    ok 'выбран один IP, чужой сертификат и имена региональных доноров не применены'
+else
+    bad 'ошибка выбора адреса или проверки сертификата'
+fi
+if ! grep -Eq 'insecure|arbitrary|netseer|video-fifth|c10r|video-other.fbcdn.net:443:57[.]144[.]245[.]42' "$INSTA_TEST_ROUTE_LOG" &&
+    grep -Fq 'video-b.fbcdn.net' "$INSTA_TEST_ROUTE_LOG" &&
+    grep -Fxq '57.144.245.23 video-old.fbcdn.net' "$T/state/insta-hosts" &&
+    grep -Fxq '57.144.245.39 instagram.c10r.instagram.com # вручную' "$T/state/insta-hosts" &&
+    ! grep -Eq '245[.](24|37) ' "$T/state/insta-hosts"; then
+    ok 'четыре медиаимени, разные семейства раздельны, ручные записи сохранены'
+else
+    bad 'нарушено ограничение запросов или удалены чужие записи'
+fi
+cp "$T/state/insta-hosts" "$T/state/verified"
+INSTA_OUTAGE=1 run_meta refresh || bad 'ошибка обработки недоступных узлов'
+cmp -s "$T/state/verified" "$T/state/insta-hosts" &&
+    ok 'если ни один адрес не отвечает, прежние записи сохранены' ||
+    bad 'при отказе TLS изменены действующие записи'
 
 printf '\nSUITE[ow-insta-refresh-noop-backup]: pass=%s fail=%s\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

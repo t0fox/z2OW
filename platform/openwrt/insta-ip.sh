@@ -120,10 +120,13 @@ z2k_ow_insta_replace_hosts() {
         {n=split($1,p,"."); for(i=1;i<=n;i++) if(p[i]>255) exit 1}
         {print}
     ' >/dev/null || return 1
-    awk -v hosts="$_hosts" '
-        BEGIN { n=split(hosts,h,/[[:space:]]+/); for(i=1;i<=n;i++) wanted[h[i]]=1 }
+    awk -v hosts="$_hosts" -v fixed="${3-$_hosts}" '
+        BEGIN {
+            n=split(hosts,h,/[[:space:]]+/); for(i=1;i<=n;i++) wanted[h[i]]=1
+            n=split(fixed,h,/[[:space:]]+/); for(i=1;i<=n;i++) plain[h[i]]=1
+        }
         /^[[:space:]]*#/ || NF<2 {print; next}
-        wanted[$2] && (NF==2 || (NF==4 && $3=="#" && $4=="z2ow-meta-observed")) {next}
+        wanted[$2] && ((NF==2 && plain[$2]) || (NF==4 && $3=="#" && $4=="z2ow-meta-observed")) {next}
         {print}
     ' "$Z2K_INSTA_HOSTS_FILE" > "$_tmp" || { rm -f "$_tmp"; return 1; }
     [ -z "$_records" ] || printf '%s\n' "$_records" >> "$_tmp" || { rm -f "$_tmp"; return 1; }
@@ -175,6 +178,68 @@ z2k_ow_meta_names() {
                 if (length(labels[i])>63 || labels[i] !~ /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/) next
             if (!seen[host]++) print host
         }'
+}
+
+# Для dnsmasq выбираем один адрес на имя. Источники уже проверены по CIDR.
+# Чужой ответ можно использовать только для имени того же семейства и с
+# успешным рукопожатием TLS для исходного имени, включая повторную проверку.
+z2k_ow_insta_pick() {
+    local dir="$1" targets="$2" regions="$3" timeout="$4"
+    local host ip kind picked='' timing attempt limit left deadline
+    Z2K_ACTIVE="$targets" awk -v regions="$regions" '
+        function group(h) {
+            if (h ~ /[.]cdninstagram[.]com$/) return "cdn"
+            if (h ~ /[.]fbcdn[.]net$/) return "fb"
+            return "app"
+        }
+        function offer(h,ip,kind) {
+            if (!used[h,ip]++) print h,ip,kind
+        }
+        FILENAME==ARGV[1] {previous[$1,++p[$1]]=$2; next}
+        NF==2 && !seen[$1,$2]++ && count[$1]++<8 {
+            node[++n]=$1; addr[n]=$2; available[$1]=1
+        }
+        END {
+            m=split(ENVIRON["Z2K_ACTIVE"],names,/[[:space:]]+/)
+            r=split(regions,regional," ")
+            for(i=1;i<=m;i++){
+                h=names[i]
+                if(!available[h]) continue
+                for(j=1;j<=p[h];j++) offer(h,previous[h,j],"old")
+                for(j=1;j<=n;j++) if(node[j]==h) offer(h,addr[j],"native")
+                if(group(h)=="cdn")
+                    for(k=1;k<=r;k++) for(j=1;j<=n;j++)
+                        if(node[j]==regional[k]) offer(h,addr[j],"borrow")
+                for(j=1;j<=n;j++) if(group(h)==group(node[j])) offer(h,addr[j],"borrow")
+            }
+        }' "$dir/prior" "$dir/answers" > "$dir/options" || return 1
+    # Ограничиваем суммарное время при недоступности целой сети.
+    deadline=$(( $(date +%s) + 90 ))
+    while read -r host ip kind; do
+        [ "$picked" != "$host" ] || continue
+        if [ "${Z2K_IP_PROBE:-1}" != 1 ]; then
+            [ "$kind" = native ] || continue
+        else
+            attempt=0
+            while [ "$attempt" -lt 2 ]; do
+                left=$(( deadline - $(date +%s) ))
+                [ "$left" -gt 0 ] || return 0
+                limit=$timeout
+                [ "$limit" -le "$left" ] || limit=$left
+                attempt=$((attempt + 1))
+                timing=$(curl -q -4 -s --noproxy '*' --connect-timeout "$limit" --max-time "$limit" \
+                    --resolve "$host:443:$ip" --head -o /dev/null \
+                    -w '%{time_appconnect} %{ssl_verify_result}' "https://$host/") || :
+                # Код HTTP у медиа без авторизации может быть 403.
+                if printf '%s\n' "$timing" | awk 'NF==2 && $1+0>0 && $2=="0" {ok=1} END{exit !ok}'; then
+                    break
+                fi
+                [ "$attempt" -lt 2 ] || continue 2
+            done
+        fi
+        printf '%s %s\n' "$host" "$ip" || return 1
+        picked=$host
+    done < "$dir/options"
 }
 
 z2k_ow_insta_flush_ip() {

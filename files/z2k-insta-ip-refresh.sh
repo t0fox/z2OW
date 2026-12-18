@@ -11,7 +11,7 @@
 # bypassing DPI" and rotates a perfectly working strategy needlessly.
 #
 # This script: hits the VPS /resolve endpoint (HMAC-authenticated),
-# rewrites `ip host` entries for the 10 hostnames in HOSTS on Keenetic, and
+# checks the 9 hostnames in HOSTS plus eligible media names on OpenWrt, and
 # flushes stale conntrack so apps reconnect through new IPs.
 #
 # Honors:
@@ -70,7 +70,8 @@ SECRET=$(awk -F= '/^Z2K_RESOLVE_SECRET=/ {gsub(/[" ]/,"",$2); print $2; exit}' "
 [ -z "$SECRET" ] && SECRET="57745177a4b883471a4ddc6124a1df6fec77e790729e074ed34dc434f7cdb6f2"
 
 # WhatsApp использует обычный DNS. Старые адреса снимает адаптер OpenWrt.
-HOSTS="instagram.com www.instagram.com graph.instagram.com api.instagram.com i.instagram.com instagram.c10r.instagram.com static.cdninstagram.com scontent.cdninstagram.com static.xx.fbcdn.net scontent.xx.fbcdn.net"
+HOSTS="instagram.com www.instagram.com graph.instagram.com api.instagram.com i.instagram.com static.cdninstagram.com scontent.cdninstagram.com static.xx.fbcdn.net scontent.xx.fbcdn.net"
+[ "${Z2K_PLATFORM:-keenetic}" = openwrt ] || HOSTS="$HOSTS instagram.c10r.instagram.com"
 
 log() {
     printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$1" >>"$LOG"
@@ -128,18 +129,22 @@ if [ "${Z2K_PLATFORM:-keenetic}" = openwrt ]; then
     static_hosts="$HOSTS"
     observed_hosts=''
     if [ -f "$Z2K_META_HOSTS_FILE" ] && [ ! -L "$Z2K_META_HOSTS_FILE" ]; then
-        observed_hosts=$(head -c 4096 "$Z2K_META_HOSTS_FILE" | z2k_ow_meta_names | head -n 14)
+        observed_hosts=$(head -c 8192 "$Z2K_META_HOSTS_FILE" | z2k_ow_meta_names |
+            awk -v base="$static_hosts" '
+                BEGIN {n=split(base,h," "); for(i=1;i<=n;i++) fixed[h[i]]=1}
+                /^(scontent|video|static)[.-].*[.](cdninstagram[.]com|fbcdn[.]net)$/ &&
+                !/-netseer-ipaddr-assoc[.]/ && !($0 in fixed) {print; if (++k==4) exit}')
     fi
     if [ "$mode" = retry ]; then
         HOSTS=$(head -c 4096 "$Z2K_META_PENDING" | z2k_ow_meta_names |
             awk -v pool="$static_hosts $observed_hosts" '
                 BEGIN {n=split(pool,h,/[[:space:]]+/); for(i=1;i<=n;i++) eligible[h[i]]=1}
-                $1 in eligible' | head -n 29)
+                $1 in eligible' | head -n 13)
         [ -n "$HOSTS" ] || exit 0
     else
         HOSTS=$(printf '%s\n' $static_hosts $observed_hosts | awk '
             BEGIN {bytes=12}
-            !seen[$0]++ && n<32 && bytes+length($0)+2+(n>0)<=2048 {
+            !seen[$0]++ && n<13 && bytes+length($0)+2+(n>0)<=2048 {
                 print; bytes+=length($0)+2+(n>0); n++
             }')
     fi
@@ -191,9 +196,20 @@ else
 fi
 
 # 4–7. Запрашиваем адреса по HMAC-контракту upstream.
+# Региональные CDN служат только источниками запасных адресов.
+query_hosts=$HOSTS
+regions=''
+if [ "$INSTA_BACKEND" = openwrt ]; then
+    case "$HOSTS" in
+        *-*.cdninstagram.com*)
+            regions='scontent-fra9-1.cdninstagram.com scontent-arn2-1.cdninstagram.com scontent-hel3-1.cdninstagram.com'
+            query_hosts=$(printf '%s\n' $HOSTS $regions | awk '!seen[$1]++') ;;
+    esac
+fi
+
 insta_resolve_via_vps() {
     local body='{"hosts":[' separator='' h sig response meta_host meta_answer
-    for h in $HOSTS; do
+    for h in $query_hosts; do
         body="${body}${separator}\"${h}\""
         separator=,
     done
@@ -222,7 +238,7 @@ insta_resolve_via_vps() {
 
 decode_meta_response() {
     # Проверяем весь JSON-конверт до публикации результатов. Массивы содержат строки IPv4.
-    printf '%s\n' "$1" | awk -v hosts="$HOSTS" '
+    printf '%s\n' "$1" | awk -v hosts="$query_hosts" '
         BEGIN {n=split(hosts,h,/[[:space:]]+/); for(i=1;i<=n;i++) requested[h[i]]=1}
         {json=json $0}
         END {
@@ -475,19 +491,35 @@ filter_alive() {
         printf '%s %s\n' "$host" "$ip" >> "$probe_dir/tried"
     done
 }
-for h in $HOSTS; do
-    printf '%s\n' "$parsed" | awk -v h="$h" -v limit="$PROBE_MAX_TRY" \
-        '$1==h && !seen[$2]++ && (!limit || n++ < limit) {print $2}' | filter_alive "$h"
-done
+if [ "$INSTA_BACKEND" = openwrt ]; then
+    prior=$(awk 'NF==2 || (NF==4 && $3=="#" && $4=="z2ow-meta-observed") {
+        if ($1 !~ /^[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+$/) next
+        n=split($1,o,".")
+        for(i=1;i<=n;i++) if(o[i]>255 || o[i] ~ /^0[0-9]/) next
+        print $2, $1
+    }' "$Z2K_INSTA_HOSTS_FILE") || exit 1
+    filter_by_ranges "$prior" "$META_RANGES" > "$probe_dir/prior" || exit 1
+    [ "${Z2K_IP_PROBE:-1}" = 1 ] || : > "$probe_dir/prior"
+    printf '%s\n' "$parsed" > "$probe_dir/answers" || exit 1
+    z2k_ow_insta_pick "$probe_dir" "$HOSTS" "$regions" "$PROBE_TIMEOUT" > "$probe_dir/working" || exit 1
+    # Пользователь мог отключить обновления, пока шли пробы.
+    if [ -f "$CONFIG" ] && ! awk -F= '/^Z2K_INSTA_(DNS|IP_REFRESH)=/ {gsub(/[" ]/,"",$2); flag[$1]=$2}
+        END {exit (flag["Z2K_INSTA_DNS"]=="0" || flag["Z2K_INSTA_IP_REFRESH"]=="0")}' "$CONFIG"; then
+        exit 0
+    fi
+else
+    for h in $HOSTS; do
+        printf '%s\n' "$parsed" | awk -v h="$h" -v limit="$PROBE_MAX_TRY" \
+            '$1==h && !seen[$2]++ && (!limit || n++ < limit) {print $2}' | filter_alive "$h"
+    done
+fi
 
-# Only verified, range-checked donors may fill vacant slots.
 changes=0
 touched_ips=""
 INSTA_UPDATED_HOSTS=""
 INSTA_NEW_RECORDS=""
 INSTA_HOSTS_BACKUP=""
 : > "$probe_dir/pending"
-renewed_observed=0
 if [ "$INSTA_BACKEND" = openwrt ]; then
     INSTA_HOSTS_BACKUP="${Z2K_INSTA_HOSTS_FILE}.z2k-backup.$$"
     cp -p "$Z2K_INSTA_HOSTS_FILE" "$INSTA_HOSTS_BACKUP" || {
@@ -508,7 +540,7 @@ for h in $HOSTS; do
     missing=$(awk -v h="$h" '$1==h && !seen[$2]++ {n++} END {print n+0}' "$probe_dir/failed")
     # Если резолвер не вернул адрес, для восстановления имени нужен один рабочий адрес.
     if [ -z "$new_ips" ] && [ "$missing" -eq 0 ]; then missing=1; fi
-    if [ "$dynamic" = 0 ] && [ "$missing" -gt 0 ] && [ "${Z2K_IP_PROBE:-1}" = 1 ] && [ -s "$(ranges_for_host "$h")" ]; then
+    if [ "$INSTA_BACKEND" != openwrt ] && [ "$dynamic" = 0 ] && [ "$missing" -gt 0 ] && [ "${Z2K_IP_PROBE:-1}" = 1 ] && [ -s "$(ranges_for_host "$h")" ]; then
         candidates=$(awk -v h="$h" 'FILENAME==ARGV[1] {if ($1==h) seen[$2]=1; next}
             !seen[$2]++ {print h, $2}' "$probe_dir/tried" "$probe_dir/working")
         for ip in $(filter_by_ranges "$candidates" "$(ranges_for_host "$h")" | awk '{print $2}'); do
@@ -538,7 +570,6 @@ for h in $HOSTS; do
         if awk -v h="$h" '$2==h && !(NF==4 && $3=="#" && $4=="z2ow-meta-observed") {found=1} END {exit !found}' \
             "$Z2K_INSTA_HOSTS_FILE"; then continue; fi
         suffix=' # z2ow-meta-observed'
-        renewed_observed=1
     fi
     if [ "$(printf '%s\n' $new_ips | sort -u)" = "$(printf '%s\n' "$old_ips" | sort -u)" ]; then
         log "unchanged $h"
@@ -585,9 +616,10 @@ for h in $HOSTS; do
     done
 done
 
-if [ "$INSTA_BACKEND" = openwrt ] && [ "$mode" = refresh ] && [ "$renewed_observed" = 1 ]; then
+if [ "$INSTA_BACKEND" = openwrt ] && [ "$mode" = refresh ] && [ -s "$probe_dir/working" ]; then
     retired=$(awk -v keep="$observed_hosts" '
         BEGIN {n=split(keep, names, /[[:space:]]+/); for(i=1;i<=n;i++) retained[names[i]]=1}
+        NF==2 && $2=="instagram.c10r.instagram.com" {print $2, $1}
         NF==4 && $3=="#" && $4=="z2ow-meta-observed" && !retained[$2] {print $2, $1}
     ' "$Z2K_INSTA_HOSTS_FILE")
     if [ -n "$retired" ]; then
@@ -600,7 +632,7 @@ fi
 # 9. Persist & flush conntrack on dropped IPs so apps don't ride dead paths.
 if [ "$changes" -gt 0 ]; then
     if [ "$INSTA_BACKEND" = openwrt ]; then
-        if z2k_ow_insta_replace_hosts "$INSTA_UPDATED_HOSTS" "$INSTA_NEW_RECORDS" \
+        if z2k_ow_insta_replace_hosts "$INSTA_UPDATED_HOSTS" "$INSTA_NEW_RECORDS" "$static_hosts instagram.c10r.instagram.com" \
             && z2k_ow_insta_commit >/dev/null 2>&1; then
             log "dnsmasq host records atomically replaced and reloaded"
         else
