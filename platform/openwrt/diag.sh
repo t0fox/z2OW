@@ -76,9 +76,10 @@ _ow_diag_queue_stats() {
         printf 'unavailable unavailable unavailable\n'; return 0;
     }
     printf '%s\n' "$_rules" | awk -v q="$_q" '
-        index($0, "queue flags bypass to " q) {
-            tail=substr($0, index($0, "queue flags bypass to " q) + length("queue flags bypass to " q))
-            if (tail !~ /^[[:space:];#]/ && tail != "") next
+        BEGIN { RS="[;\n]" }
+        {
+            gsub(/comment "[^"]*"/, "")
+            if ($0 !~ ("(^|[[:space:]])queue (flags bypass to |num |to )" q "([[:space:]]|$)")) next
             n++
             line=$0
             if (match(line, /counter packets [0-9]+ bytes [0-9]+/)) {
@@ -100,7 +101,7 @@ _ow_diag_fw_path_state() {
     _hook_rules=$(nft list chain inet "${Z2K_ZAPRET_NFT_TABLE:-${ZAPRET_NFT_TABLE:-zapret2}}" "$_hook" 2>/dev/null) || {
         printf 'unavailable\n'; return 0;
     }
-    printf '%s\n' "$_hook_rules" | grep -qE "(^|[[:space:]])jump[[:space:]]+$_chain([;[:space:]]|$)" || {
+    printf '%s\n' "$_hook_rules" | sed 's/comment "[^"]*"//g' | grep -qE "(^|[[:space:]])jump[[:space:]]+$_chain([;[:space:]]|$)" || {
         printf 'unreachable\n'; return 0;
     }
     _stats=$(_ow_diag_queue_stats "$_chain" "$_q")
@@ -143,7 +144,7 @@ _ow_diag_fw_settings() {
     [ -r "$_cfg" ] || return 0
     while IFS='=' read -r key val; do
         case "$key" in
-            Z2K_GV_SERVER_REPLY2|Z2K_CATEGORY_YOUTUBE|DESYNC_MARK|NFQWS2_PORTS_TCP|NFQWS2_PORTS_UDP|NFQWS2_TCP_PKT_OUT|NFQWS2_TCP_PKT_IN|NFQWS2_UDP_PKT_OUT|NFQWS2_UDP_PKT_IN)
+            Z2K_GV_SERVER_REPLY2|Z2K_CATEGORY_YOUTUBE|DISABLE_CUSTOM|Z2K_CATEGORY_DISCORD_VOICE|DESYNC_MARK|NFQWS2_PORTS_TCP|NFQWS2_PORTS_UDP|NFQWS2_TCP_PKT_OUT|NFQWS2_TCP_PKT_IN|NFQWS2_UDP_PKT_OUT|NFQWS2_UDP_PKT_IN)
                 val=${val#\"}; val=${val%\"}
                 case "$val" in *[!0-9a-fA-Fx,-]*) continue ;; esac
                 export "$key=$val" ;;
@@ -151,13 +152,50 @@ _ow_diag_fw_settings() {
     done < "$_cfg"
 }
 
+# Только чтение. В отчёт попадают признаки профиля, без аргументов процесса,
+# адресов клиентов, списка доменов и содержимого карты DNS.
+_ow_diag_profile() {
+    local _pid _file
+    _pid=$(awk -v q="$1" '$1==q {print $2; exit}' "${Z2K_NFQUEUE_PROC:-/proc/net/netfilter/nfnetlink_queue}" 2>/dev/null)
+    case "$_pid" in ''|*[!0-9]*) printf 'нет данных'; return ;; esac
+    _file="${Z2K_DIAG_PROC_ROOT:-/proc}/$_pid/cmdline"
+    [ -r "$_file" ] || { printf 'нет данных'; return; }
+    tr '\000' '\n' < "$_file" 2>/dev/null | awk -v token="$2" '
+        NR==1 && /(^|\/)nfqws2$/ {owner=1}
+        $0 ~ ("^--lua-desync=" token "(:|$)") {found=1}
+        END {print (!owner ? "нет данных" : found ? "да" : "нет")}'
+}
+
+_ow_diag_load() {
+    local _dir="${Z2K_DIAG_PROC_ROOT:-/proc}/sys/net/netfilter" _count _max
+    _count=$(cat "$_dir/nf_conntrack_count" 2>/dev/null)
+    _max=$(cat "$_dir/nf_conntrack_max" 2>/dev/null)
+    case "$_count/$_max" in /*|*/|*[!0-9/]*) ;; *) printf 'conntrack          : %s из %s\n' "$_count" "$_max" ;; esac
+    awk -v q="$1" '$1==q && NF>=8 {
+        printf "NFQUEUE %s         : в очереди=%s, потери ядра=%s, потери доставки=%s\n",q,$3,$6,$7
+    }' "${Z2K_NFQUEUE_PROC:-/proc/net/netfilter/nfnetlink_queue}" 2>/dev/null || true
+}
+
 _ow_diag_preflight() {
-    local adapter="${Z2K_ROOT:-/usr/lib/z2k}/platform/openwrt" pid
+    local adapter="${Z2K_ROOT:-/usr/lib/z2k}/platform/openwrt"
     _ow_diag_fw_settings
+    if [ ! -s "$_cfg" ]; then
+        ow_pf_cfg=unavailable
+        ow_pf_profile=unavailable
+        ow_pf_dns=unavailable
+        ow_pf=unavailable
+        return 0
+    fi
+    ow_pf_cfg=disabled
+    ow_pf_rules=disabled
+    ow_pf_owner=disabled
+    ow_pf_ips='нет данных'
     ow_pf=disabled
     ow_pf_profile=disabled
     ow_pf_dns=disabled
     [ "${Z2K_GV_SERVER_REPLY2:-0}" = 1 ] && [ "${Z2K_CATEGORY_YOUTUBE:-1}" != 0 ] || return 0
+    ow_pf_cfg=missing
+    grep -Eq -- '(^|[[:space:]"])--lua-desync=z2k_preflight([:[:space:]"]|$)' "$_cfg" && ow_pf_cfg=present
     ow_pf=failed
     ow_pf_profile=unavailable
     ow_pf_dns=failed
@@ -167,19 +205,22 @@ _ow_diag_preflight() {
     fi
     if [ -r "$adapter/gvsub.sh" ]; then
         . "$adapter/gvsub.sh"
-        z2k_ow_gvsub_verify >/dev/null 2>&1 && ow_pf_dns=present
+        ow_pf_rules=failed
+        ow_pf_owner=failed
+        z2k_ow_gvsub_running 2>/dev/null && ow_pf_owner=present
+        z2k_ow_gvsub_rules_ready && ow_pf_rules=present
+        [ "$ow_pf_owner" != present ] || [ "$ow_pf_rules" != present ] || ow_pf_dns=present
+        ow_pf_ips=$(awk 'NF && $1 !~ /^#/ && $1!="0.0.0.0/32" && $1!="::/128" {n++} END {print n+0}' "$Z2K_GVSUB_IPS" 2>/dev/null) || ow_pf_ips='нет файла'
     fi
-    pid=$(awk -v q="$1" '$1==q && $2~/^[0-9]+$/ {print $2; exit}' "${Z2K_NFQUEUE_PROC:-/proc/net/netfilter/nfnetlink_queue}" 2>/dev/null)
-    local args="${Z2K_DIAG_PROC_ROOT:-/proc}/$pid/cmdline"
-    if [ -n "$pid" ] && [ -r "$args" ]; then
-        ow_pf_profile=missing
-        tr '\000' '\n' < "$args" | grep -Eq '^--lua-desync=z2k_preflight(:|$)' && ow_pf_profile=present
-    fi
+    case "$(_ow_diag_profile "$1" z2k_preflight)" in
+        да) ow_pf_profile=present ;;
+        нет) ow_pf_profile=missing ;;
+    esac
     return 0
 }
 
 print_health() {
-    local issues="" nfq rules warp_on tg_pid
+    local issues="" nfq warp_on tg_pid expected=1
     local _warp_probe _warp_runtime_ready _warp_route_ready _warp_runtime_state _qnum _out_path _in_path
     _add() { issues="$issues  [!] $1
 "; }
@@ -199,14 +240,28 @@ print_health() {
     [ -x "$_nfq" ] || _add "nfqws2 binary missing at $_nfq"
     nfq=$(_count_process '[/]nfqws2')
     [ -n "$nfq" ] || nfq=0
-    [ "$nfq" -eq 1 ] 2>/dev/null || _add "nfqws2: процессов $nfq, ожидается ровно 1"
-    rules=$(nft list ruleset 2>/dev/null | grep -c 'queue flags bypass to 200' || true)
-    [ -n "$rules" ] || rules=0
-    [ "$rules" -eq 8 ] 2>/dev/null || _add "NFQUEUE: правил $rules, ожидается 8"
+    if [ "${DISABLE_CUSTOM:-1}" = 0 ] && [ "${Z2K_CATEGORY_DISCORD_VOICE:-1}" != 0 ]; then
+        expected=3
+    fi
+    [ "$nfq" -eq "$expected" ] 2>/dev/null || _add "nfqws2: процессов $nfq, ожидается $expected"
+    # Вместо фиксированного числа правил проверяем реальные протоколы и очереди.
+    if [ -r "$Z2K_ADAPTER_DIR/firewall.sh" ] && [ "$_out_path/$_in_path" = reachable/reachable ]; then
+        (
+            . "$Z2K_ADAPTER_DIR/firewall.sh" || exit 1
+            QNUM="$_qnum" z2k_ow_fw_verify
+        ) >/dev/null 2>&1 || {
+            [ "$?" = 2 ] || _add "неполные правила основной очереди $_qnum или наборы интерфейсов"
+        }
+    fi
+    [ "$ow_pf_cfg" != missing ] || _add 'Googlevideo preflight включён, шаг отсутствует в конфиге'
     tg_pid=$(z2k_ow_tg_pids)
     [ -n "$tg_pid" ] || tg_pid=0
-    if z2k_ow_tg_arch_supported && ! _tg_disabled && [ "$tg_pid" -lt 1 ] 2>/dev/null; then
-        _add "Telegram Rust WS Proxy: прозрачный слушатель :1443 не запущен"
+    if z2k_ow_tg_arch_supported && ! _tg_disabled; then
+        if [ "$tg_pid" -lt 1 ] 2>/dev/null || ! z2k_ow_tg_socket_listening "$Z2K_TG_PORT"; then
+            _add "Telegram Rust WS Proxy: прозрачный слушатель :1443 не запущен"
+        elif ! z2k_ow_tg_nft_verify >/dev/null 2>&1; then
+            _add 'Telegram: правила перенаправления трафика не подтверждены'
+        fi
     fi
     warp_on=$(_warp_enabled)
     if [ "$warp_on" = "1" ]; then
@@ -278,7 +333,7 @@ print_service() {
     local running=down ready=not-ready pid qnum
     "$_init" running >/dev/null 2>&1 && running=running
     pid=$(cat "${Z2K_RUN:-/tmp/z2k/runtime}/nfqws2.pid" 2>/dev/null)
-    qnum=${QNUM:-200}
+    qnum=$(_ow_diag_qnum)
     z2k_ow_core_ready && ready=ready
     printf '\n=== service (OpenWrt) ===\n'
     printf 'procd service      : %s\n' "$running"
@@ -337,6 +392,12 @@ print_firewall() {
     printf 'наборы Telegram     : dc4=%s dc6=%s прежний-cdn=%s\n' "$tg4" "$tg6" "$tgcdn"
     printf 'persistence         : %s\n' "$persistence"
     printf 'backend             : OpenWrt nftables\n'
+    _ow_diag_load "$qnum"
+    printf 'TCP16 в nfqws2     : %s\n' "$(_ow_diag_profile "$qnum" 'z2k_sni_(fake|pick)')"
+    if [ "$ow_pf" = present ] || [ "$ow_pf" = failed ]; then
+        printf 'preflight в конфиге: %s\n' "$ow_pf_cfg"
+        printf 'gvsub              : очередь %s, владелец=%s, правила DNS=%s, адресов=%s\n' "${Z2K_GVSUB_QUEUE:-210}" "$ow_pf_owner" "$ow_pf_rules" "$ow_pf_ips"
+    fi
     _ow_diag_fw4_recovery
 }
 
@@ -373,8 +434,13 @@ print_tunnel() {
         printf 'подробности        : Rust TG WS Proxy недоступен для этой архитектуры\n'
     elif _tg_disabled; then
         printf 'состояние          : выключен\n'
-    elif [ "$pid" -gt 0 ] 2>/dev/null; then
-        printf 'состояние          : работает\n'
+    elif [ "$pid" -gt 0 ] 2>/dev/null && [ "$listeners" = 1 ]; then
+        printf 'состояние          : работает локально, связь с DC не проверялась\n'
+        if z2k_ow_tg_nft_verify >/dev/null 2>&1; then
+            printf 'перехват Telegram  : правила подтверждены\n'
+        else
+            printf 'перехват Telegram  : правила не подтверждены\n'
+        fi
     else
         printf 'состояние          : не работает\n'
     fi

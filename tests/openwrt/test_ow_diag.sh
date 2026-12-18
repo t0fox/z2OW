@@ -26,7 +26,7 @@ assert_contains "adapter hook exported" "$ENV" 'Z2K_DIAG_HOOK='
 assert_contains "adapter hook reads procd state" "$AD" '"$_init" running'
 assert_not_contains "диагностика OpenWrt не проверяет старые отказы CONNECT-релея" "$AD" 'CONNECT throttled|tg-mtproxy-client'
 assert_contains "adapter hook uses canonical core-ready predicate" "$AD" 'z2k_ow_core_ready'
-assert_contains "adapter hook checks nft NFQUEUE" "$AD" 'queue flags bypass to 200'
+assert_contains "учитывается номер очереди из конфигурации" "$AD" 'QNUM="$_qnum" z2k_ow_fw_verify'
 assert_contains "adapter hook uses OpenWrt nfq path" "$AD" 'Z2K_NFQWS2'
 assert_contains "common diagnostic uses canonical nfq path" "$DIAG" 'Z2K_NFQWS2:-'
 assert_contains "direct OpenWrt diagnostic bootstraps platform env" "$DIAG" 'platform/openwrt/paths.sh'
@@ -260,7 +260,9 @@ _diag_tunnel_rust=$(PATH="$T/bin:$PATH" Z2K_ROOT="$REPO" Z2K_BIN="$T/root/bin" \
     Z2K_OW_ARCH=x86_64 sh "$AD" tunnel 2>/dev/null)
 printf '%s\n' "$_diag_tunnel_rust" > "$T/diag-tunnel-rust.txt"
 assert_contains "процесс Rust и TCP-слушатель готовы" "$T/diag-tunnel-rust.txt" \
-    'состояние          : работает'
+    'состояние          : работает локально, связь с DC не проверялась'
+assert_contains "слушатель не доказывает наличие правил" "$T/diag-tunnel-rust.txt" \
+    'перехват Telegram  : правила не подтверждены'
 
 _diag_unsupported=$(PATH="$T/bin:$PATH" Z2K_ROOT="$REPO" Z2K_BIN="$T/root/bin" \
     Z2K_TG_RUST_BIN="$T/root/bin/tg-ws-proxy" Z2K_TG_PORT=1443 \

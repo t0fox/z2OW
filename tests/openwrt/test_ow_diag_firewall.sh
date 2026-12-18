@@ -26,7 +26,7 @@ exit 1
 EOF
 chmod +x "$T/bin/nft"
 cat > "$T/nfqueue" <<'EOF'
-200 4242 2 65535 0 0 0
+200 4242 2 2 65535 5 7 11 1
 201 5252 2 65535 0 0 0
 EOF
 printf '%s\000' "$T/runtime/nfq2/nfqws2" > "$T/proc/4242/cmdline"
@@ -69,9 +69,38 @@ run_diag
 assert_out "наличие шага Lua проверяется у потребителя очереди" 'NAT/MSS=failed профиль=present'
 sh "$REPO/platform/openwrt/diag.sh" health > "$T/output" 2>&1
 assert_out "сводка показывает неисправность preflight" 'повреждены правила NAT/MSS'
+mkdir -p "$T/proc/sys/net/netfilter"
+printf '412\n' > "$T/proc/sys/net/netfilter/nf_conntrack_count"
+printf '4096\n' > "$T/proc/sys/net/netfilter/nf_conntrack_max"
+export Z2K_GVSUB_IPS="$T/addresses" Z2K_GVSUB_PID="$T/gvsub.pid"
+printf '%s\n' '0.0.0.0/32' '::/128' '192.0.2.18' > "$T/addresses"
+printf '%s\n' "$$" > "$T/gvsub.pid"
+printf '210 %s 0 2 65535 0 0 1 1\n' "$$" >> "$T/nfqueue"
+printf '%s\000' '--lua-desync=z2k_sni_fake:payload=test' '--private-token=secret-value' >> "$T/proc/4242/cmdline"
+printf 'NFQWS2_OPT="--lua-desync=z2k_preflight:pos=none"\n' >> "$T/config"
+run_diag
+assert_out "TCP16 распознан у владельца очереди" 'TCP16 в nfqws2     : да'
+assert_out "профиль в конфиге проверяется отдельно" 'preflight в конфиге: present'
+assert_out "подтверждена только очередь, служебные адреса исключены" 'очередь 210, владелец=present, правила DNS=failed, адресов=1'
+assert_not_out "нет утечки аргументов процесса или списка IP" 'secret-value|192[.]0[.]2[.]18'
+assert_out "видна заполненность таблицы соединений" 'conntrack          : 412 из 4096'
+assert_out "очередь и потери из разных полей" 'в очереди=2, потери ядра=5, потери доставки=7'
+printf '%s\000' '/usr/sbin/other' '--lua-desync=z2k_preflight:pos=none' > "$T/proc/4242/cmdline"
+run_diag
+assert_out "чужой процесс не подтверждает наличие preflight" 'профиль=unavailable'
+printf '%s\000' "$T/runtime/nfq2/nfqws2" > "$T/proc/4242/cmdline"
 printf 'Z2K_CATEGORY_YOUTUBE=0\n' >> "$T/config"
 run_diag
 assert_out "когда YouTube выключен, правила не требуются" 'NAT/MSS=disabled'
+
+cp "$T/ruleset" "$T/ruleset.old"
+sed 's/queue flags bypass to 200;/queue num 237 bypass;/g' "$T/ruleset.old" > "$T/ruleset"
+printf 'QNUM=237\n' >> "$T/config"
+run_diag
+assert_out "альтернативный формат nft с нестандартной очередью" 'NFQUEUE OUT packets=5 bytes=500'
+assert_out "проверка входящей очереди учитывает QNUM" 'IN path            : reachable'
+mv "$T/ruleset.old" "$T/ruleset"
+printf 'QNUM=200\n' >> "$T/config"
 
 # A queue rule without a hook jump is present but unreachable.
 sed 's/jump prenat;/comment "jump prenat removed";/' "$T/ruleset" > "$T/ruleset.new"

@@ -112,7 +112,7 @@ Z2K_PLATFORM=openwrt Z2K_ROOT="$R" Z2K_ETC="$E" Z2K_TMP="$TMPROOT" \
     TCP16_COUNT_FILE="$T/count" TCP16_RESULT=0 Z2K_TCP16_WAIT_BIN=0 \
     sh "$R/platform/openwrt/tcp16-check.sh" force > "$T/nightly.log" 2>&1
 assert_eq "nightly probe refreshes clear verdict" "0" "$(cat "$E/state/tcp16.flag" 2>/dev/null)"
-assert_not_contains "clear verdict removes generated TCP16 config" "--lua-desync=z2k_sni_fake:payload=tls_client_hello" "$(cat "$E/config")"
+assert_not_contains "после снятия блока TCP16 удалён из конфигурации" "$E/config" "--lua-desync=z2k_sni_(fake|pick)"
 
 assert_eq "после остановки службы новый замер не запускает её" restart "$(cat "$T/init.calls")"
 
