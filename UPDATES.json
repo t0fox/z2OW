@@ -2,13 +2,13 @@
   "schema": 1,
   "branch": "main",
   "platform": "openwrt",
-  "seq": 219,
-  "current": "r-89.1",
+  "seq": 226,
+  "current": "p-89.9",
   "upstream": {
     "repository": "necronicle/z2k",
     "branch": "z2k-enhanced",
-    "tag": "r-89.1",
-    "commit": "9d61a4943addba5848b89b69863da30e1c64e65b"
+    "tag": "p-89.9",
+    "commit": "83989a1103ad4bf86fb1231ff629ecc301dd4ed9"
   },
   "history": [
     {"v": "r-1", "type": "reinstall", "ts": "2026-05-04T00:00:00Z", "ref": "vk-whitelist-ext", "desc": "Extend whitelist with VK service/CDN domains (vkuseraudio/vkuservideo/vk-cdn/mvk/vkpay/vkforms/etc) — fixes broken photo comments and other XHR over non-vk.com VK domains", "changed_files": ["lib/config.sh"]},
@@ -380,64 +380,71 @@
     {"v": "p-88.40", "type": "patch", "ts": "2026-12-12T09:29:48Z", "ref": "p-88.40", "desc": "Исправили переключение Telegram на резервный IP. Если туннель подключился, но перестал получать данные, при повторном подключении роутер сначала попробует второй адрес.", "changed_files": ["webpanel/www/index.html", "mtproxy-client/builds/tg-mtproxy-client-linux-386", "mtproxy-client/builds/tg-mtproxy-client-linux-amd64", "mtproxy-client/builds/tg-mtproxy-client-linux-arm", "mtproxy-client/builds/tg-mtproxy-client-linux-arm64", "mtproxy-client/builds/tg-mtproxy-client-linux-mips", "mtproxy-client/builds/tg-mtproxy-client-linux-mips64el", "mtproxy-client/builds/tg-mtproxy-client-linux-mips64le", "mtproxy-client/builds/tg-mtproxy-client-linux-mipsel", "mtproxy-client/builds/tg-mtproxy-client-linux-mipsle", "mtproxy-client/builds/tg-mtproxy-client-linux-ppc64", "mtproxy-client/builds/tg-mtproxy-client-linux-riscv64", "mtproxy-client/builds/tg-mtproxy-client-linux-x86", "UPDATES.json"], "steps": ["refresh-binaries"], "full_install": false},
     {"v": "p-88.41", "type": "patch", "ts": "2026-12-12T11:00:03Z", "ref": "p-88.41", "desc": "На слабых роутерах дали Telegram больше времени на обновление списка серверов и увеличили паузы между неудачными попытками. В проверке доступности видеосерверов включили проверку TLS-сертификатов.", "changed_files": ["webpanel/www/index.html", "mtproxy-client/builds/tg-mtproxy-client-linux-386", "mtproxy-client/builds/tg-mtproxy-client-linux-amd64", "mtproxy-client/builds/tg-mtproxy-client-linux-arm", "mtproxy-client/builds/tg-mtproxy-client-linux-arm64", "mtproxy-client/builds/tg-mtproxy-client-linux-mips", "mtproxy-client/builds/tg-mtproxy-client-linux-mips64el", "mtproxy-client/builds/tg-mtproxy-client-linux-mips64le", "mtproxy-client/builds/tg-mtproxy-client-linux-mipsel", "mtproxy-client/builds/tg-mtproxy-client-linux-mipsle", "mtproxy-client/builds/tg-mtproxy-client-linux-ppc64", "mtproxy-client/builds/tg-mtproxy-client-linux-riscv64", "mtproxy-client/builds/tg-mtproxy-client-linux-x86", "z2k-detect/builds/z2k-detect-linux-386", "z2k-detect/builds/z2k-detect-linux-amd64", "z2k-detect/builds/z2k-detect-linux-arm", "z2k-detect/builds/z2k-detect-linux-arm64", "z2k-detect/builds/z2k-detect-linux-mips", "z2k-detect/builds/z2k-detect-linux-mips64le", "z2k-detect/builds/z2k-detect-linux-mipsle", "z2k-detect/builds/z2k-detect-linux-ppc64", "z2k-detect/builds/z2k-detect-linux-riscv64", "UPDATES.json"], "steps": ["refresh-binaries"], "full_install": false},
     {"v": "p-89", "type": "patch", "ts": "2026-12-12T23:46:16Z", "ref": "p-89", "desc": "Добавили ручное и ночное тестирование стратегий для YouTube и Instagram, а также проверку своего домена. Закреплённая стратегия меняется только при подтверждённом улучшении. Обновили preflight, согласовали очередь проверок и исправили накопление лишних записей ip host для сервисов Meta.", "changed_files": ["webpanel/www/index.html", "files/S99zapret2.new", "files/lua/z2k-preflight.lua", "files/lua/z2k-state-persist.lua", "files/z2k-insta-ip-refresh.sh", "files/z2k-media-test.sh", "files/z2k-scheduler.sh", "files/z2k-tcp16-probe.sh", "files/z2k-ytimg-refresh.sh", "lib/config_official.sh", "lib/install.sh", "lib/menu.sh", "strats_new2.txt", "webpanel/cgi/actions.sh", "webpanel/cgi/api.sh", "webpanel/www/js/core/loadorder.js", "webpanel/www/js/pages/credits.js", "webpanel/www/js/pages/dashboard.js", "webpanel/www/js/pages/diag.js", "webpanel/www/js/pages/strategies.js", "webpanel/www/js/pages/toggles.js", "webpanel/www/js/router.js", "webpanel/www/style.css", "z2k-detect/builds/z2k-detect-linux-386", "z2k-detect/builds/z2k-detect-linux-amd64", "z2k-detect/builds/z2k-detect-linux-arm", "z2k-detect/builds/z2k-detect-linux-arm64", "z2k-detect/builds/z2k-detect-linux-mips", "z2k-detect/builds/z2k-detect-linux-mips64le", "z2k-detect/builds/z2k-detect-linux-mipsle", "z2k-detect/builds/z2k-detect-linux-ppc64", "z2k-detect/builds/z2k-detect-linux-riscv64", "z2k.sh", "UPDATES.json"], "steps": ["regen-strategies", "regen-config", "validate-config", "refresh-binaries", "restart-service"], "full_install": false},
-    {"v": "r-89.1", "type": "reinstall", "ts": "2026-12-13T16:06:22Z", "ref": "r-89.1", "desc": "Обновили движок zapret2 до 1.0.9. WhatsApp снова использует обычный DNS, при переустановке z2k убирает свои старые привязки IP для WhatsApp. В Telegram добавили поддержку IPv6 и TCP 5222 и повторное подключение через резервный узел при сбое подключения к медиасерверу.", "changed_files": ["webpanel/www/index.html", "files/lua/z2k-state-persist.lua", "files/z2k-agh-sync.sh", "files/z2k-diag.sh", "files/z2k-insta-ip-refresh.sh", "files/z2k-tg-redirect.sh", "lib/install.sh", "lib/utils.sh", "mtproxy-client/builds/tg-mtproxy-client-linux-386", "mtproxy-client/builds/tg-mtproxy-client-linux-amd64", "mtproxy-client/builds/tg-mtproxy-client-linux-arm", "mtproxy-client/builds/tg-mtproxy-client-linux-arm64", "mtproxy-client/builds/tg-mtproxy-client-linux-mips", "mtproxy-client/builds/tg-mtproxy-client-linux-mips64el", "mtproxy-client/builds/tg-mtproxy-client-linux-mips64le", "mtproxy-client/builds/tg-mtproxy-client-linux-mipsel", "mtproxy-client/builds/tg-mtproxy-client-linux-mipsle", "mtproxy-client/builds/tg-mtproxy-client-linux-ppc64", "mtproxy-client/builds/tg-mtproxy-client-linux-riscv64", "mtproxy-client/builds/tg-mtproxy-client-linux-x86", "UPDATES.json"], "steps": ["refresh-binaries", "restart-service", "cleanup-ip-hosts"], "full_install": true}
+    {"v": "r-89.1", "type": "reinstall", "ts": "2026-12-13T16:06:22Z", "ref": "r-89.1", "desc": "Обновили движок zapret2 до 1.0.9. WhatsApp снова использует обычный DNS, при переустановке z2k убирает свои старые привязки IP для WhatsApp. В Telegram добавили поддержку IPv6 и TCP 5222 и повторное подключение через резервный узел при сбое подключения к медиасерверу.", "changed_files": ["webpanel/www/index.html", "files/lua/z2k-state-persist.lua", "files/z2k-agh-sync.sh", "files/z2k-diag.sh", "files/z2k-insta-ip-refresh.sh", "files/z2k-tg-redirect.sh", "lib/install.sh", "lib/utils.sh", "mtproxy-client/builds/tg-mtproxy-client-linux-386", "mtproxy-client/builds/tg-mtproxy-client-linux-amd64", "mtproxy-client/builds/tg-mtproxy-client-linux-arm", "mtproxy-client/builds/tg-mtproxy-client-linux-arm64", "mtproxy-client/builds/tg-mtproxy-client-linux-mips", "mtproxy-client/builds/tg-mtproxy-client-linux-mips64el", "mtproxy-client/builds/tg-mtproxy-client-linux-mips64le", "mtproxy-client/builds/tg-mtproxy-client-linux-mipsel", "mtproxy-client/builds/tg-mtproxy-client-linux-mipsle", "mtproxy-client/builds/tg-mtproxy-client-linux-ppc64", "mtproxy-client/builds/tg-mtproxy-client-linux-riscv64", "mtproxy-client/builds/tg-mtproxy-client-linux-x86", "UPDATES.json"], "steps": ["refresh-binaries", "restart-service", "cleanup-ip-hosts"], "full_install": true},
+    {"v": "p-89.2", "type": "patch", "ts": "2026-12-14T11:42:22Z", "ref": "p-89.2", "desc": "Снизили нагрузку на роутер при обновлении карты дата-центров Telegram. На Keenetic после сброса правил восстанавливаем preflight без перезапуска движка. Исправили очистку правил при удалении Z2K без init-скрипта.", "changed_files": ["webpanel/www/index.html", "files/000-zapret2.sh", "files/S99zapret2.new", "files/z2k-nfqueue-selfheal.sh", "lib/install.sh", "mtproxy-client/builds/tg-mtproxy-client-linux-386", "mtproxy-client/builds/tg-mtproxy-client-linux-amd64", "mtproxy-client/builds/tg-mtproxy-client-linux-arm", "mtproxy-client/builds/tg-mtproxy-client-linux-arm64", "mtproxy-client/builds/tg-mtproxy-client-linux-mips", "mtproxy-client/builds/tg-mtproxy-client-linux-mips64el", "mtproxy-client/builds/tg-mtproxy-client-linux-mips64le", "mtproxy-client/builds/tg-mtproxy-client-linux-mipsel", "mtproxy-client/builds/tg-mtproxy-client-linux-mipsle", "mtproxy-client/builds/tg-mtproxy-client-linux-ppc64", "mtproxy-client/builds/tg-mtproxy-client-linux-riscv64", "mtproxy-client/builds/tg-mtproxy-client-linux-x86", "UPDATES.json"], "steps": ["refresh-binaries", "restart-service"], "full_install": false},
+    {"v": "p-89.3", "type": "patch", "ts": "2026-12-14T14:40:49Z", "ref": "p-89.3", "desc": "Исправили сбой p-89.2, из-за которого после перестройки правил Keenetic мог перестать работать YouTube. Z2K восстанавливает правила движка, даже если остались только правила DNS. Добавили в preflight адреса Google Global Cache в сетях операторов.", "changed_files": ["webpanel/www/index.html", "files/000-zapret2.sh", "files/S99zapret2.new", "files/z2k-nfqueue-selfheal.sh", "lib/install.sh", "z2k-detect/builds/z2k-detect-linux-386", "z2k-detect/builds/z2k-detect-linux-amd64", "z2k-detect/builds/z2k-detect-linux-arm", "z2k-detect/builds/z2k-detect-linux-arm64", "z2k-detect/builds/z2k-detect-linux-mips", "z2k-detect/builds/z2k-detect-linux-mips64le", "z2k-detect/builds/z2k-detect-linux-mipsle", "z2k-detect/builds/z2k-detect-linux-ppc64", "z2k-detect/builds/z2k-detect-linux-riscv64", "UPDATES.json"], "steps": ["refresh-binaries", "restart-service"], "full_install": false},
+    {"v": "p-89.4", "type": "patch", "ts": "2026-12-14T16:56:21Z", "ref": "p-89.4", "desc": "Для каждого домена Instagram и связанных CDN Z2K оставляет один подходящий IPv4 из ответа сервера. После установки обновления планировщик автоматически обновит привязки, если эта функция включена. При отсутствии подходящего ответа прежние адреса сохранятся.", "changed_files": ["webpanel/www/index.html", "files/z2k-insta-ip-refresh.sh", "UPDATES.json"], "steps": [], "full_install": false},
+    {"v": "p-89.5", "type": "patch", "ts": "2026-12-14T19:15:20Z", "ref": "p-89.5", "desc": "Вернули несколько IPv4 для Instagram и CDN после жалоб на доступность в p-89.4. Теперь Z2K закрепляет до восьми адресов на каждое из девяти основных имён. Остальные имена снова используют обычный DNS, привязки D2K сохраняются.", "changed_files": ["webpanel/www/index.html", "files/z2k-insta-ip-refresh.sh", "files/z2k-scheduler.sh", "lib/auto_update.sh", "lib/install.sh", "lib/menu.sh", "UPDATES.json"], "steps": ["restart-service"], "full_install": false},
+    {"v": "p-89.6", "type": "patch", "ts": "2026-12-15T16:46:29Z", "ref": "p-89.6", "desc": "Вернули для видеокэшей YouTube в сетях провайдеров поведение до p-89.3. Подключения к ним снова идут без предварительной пробы. Исправление восстановления правил Keenetic сохранено.", "changed_files": ["webpanel/www/index.html", "files/S99zapret2.new", "z2k-detect/builds/z2k-detect-linux-386", "z2k-detect/builds/z2k-detect-linux-amd64", "z2k-detect/builds/z2k-detect-linux-arm", "z2k-detect/builds/z2k-detect-linux-arm64", "z2k-detect/builds/z2k-detect-linux-mips", "z2k-detect/builds/z2k-detect-linux-mips64le", "z2k-detect/builds/z2k-detect-linux-mipsle", "z2k-detect/builds/z2k-detect-linux-ppc64", "z2k-detect/builds/z2k-detect-linux-riscv64", "UPDATES.json"], "steps": ["refresh-binaries", "restart-service"], "full_install": false},
+    {"v": "p-89.7", "type": "patch", "ts": "2026-12-16T15:56:32Z", "ref": "p-89.7", "desc": "Instagram: роутер проверяет доступность адресов и при сбое ищет замену для фото и видео с проверкой сертификата исходного имени. Сохраняется один адрес на имя и до четырёх дополнительных медиаимён.", "changed_files": ["webpanel/www/index.html", "files/z2k-insta-ip-refresh.sh", "UPDATES.json"], "steps": [], "full_install": false},
+    {"v": "p-89.9", "type": "patch", "ts": "2026-12-16T19:01:40Z", "ref": "p-89.9", "desc": "Звонки FaceTime, Telegram и Google Meet: расширили диапазон UDP для STUN и добавили стратегию по конфигурации blitss. Включается с голосовой категорией. Обработка UDP 443 не менялась.", "changed_files": ["webpanel/www/index.html", "files/S99zapret2.new", "files/fake/quic_initial_hostingtrade_ru.bin", "files/lua/z2k-modern-core.lua", "files/z2k-config-validator.sh", "lib/config_official.sh", "z2k.sh", "UPDATES.json"], "steps": ["regen-config", "validate-config", "restart-service"], "full_install": false}
   ],
   "artifacts": {
     "arm64": {
       "filename": "openwrt-rootfs-arm64.tar.gz",
-      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-84ca9c578b2b036adbd14d245ed1c9ededf5d49b/openwrt-rootfs-arm64.tar.gz",
-      "sha256": "d47584bbcb6ccb0f6e99745004c88452fc2f3d7185f77eb1791dd7cb40ff48a0",
-      "size_bytes": 14528305,
-      "unpacked_size_bytes": 35122552
+      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-18d129b8952a0962c59baad23ae1b30605e9b62a/openwrt-rootfs-arm64.tar.gz",
+      "sha256": "84921efea27248297d14712de0fc09ed60d32326db3f1704fb42de426e3fc496",
+      "size_bytes": 14534292,
+      "unpacked_size_bytes": 35137231
     },
     "arm": {
       "filename": "openwrt-rootfs-arm.tar.gz",
-      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-84ca9c578b2b036adbd14d245ed1c9ededf5d49b/openwrt-rootfs-arm.tar.gz",
-      "sha256": "5e5ed56ffe3bf755a7e306481c500ea1ecd6f664862114a6045e66dd05b6b586",
-      "size_bytes": 15059996,
-      "unpacked_size_bytes": 36360256
+      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-18d129b8952a0962c59baad23ae1b30605e9b62a/openwrt-rootfs-arm.tar.gz",
+      "sha256": "15acf52e80f6a7a1ca90ea9e5a7f227b1b8928ec045951d7d19fbb1f304697c5",
+      "size_bytes": 15064681,
+      "unpacked_size_bytes": 36374935
     },
     "x86_64": {
       "filename": "openwrt-rootfs-x86_64.tar.gz",
-      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-84ca9c578b2b036adbd14d245ed1c9ededf5d49b/openwrt-rootfs-x86_64.tar.gz",
-      "sha256": "64ec39c65d979c05682b28040e856a8031a16840ce589f0ddf44a321edc4d1dc",
-      "size_bytes": 15604227,
-      "unpacked_size_bytes": 37665828
+      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-18d129b8952a0962c59baad23ae1b30605e9b62a/openwrt-rootfs-x86_64.tar.gz",
+      "sha256": "eb6feffff07bfd957499fbe4c72d9865d943b11fb4409aad61be8c6c1cf5573b",
+      "size_bytes": 15610607,
+      "unpacked_size_bytes": 37684603
     },
     "x86": {
       "filename": "openwrt-rootfs-x86.tar.gz",
-      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-84ca9c578b2b036adbd14d245ed1c9ededf5d49b/openwrt-rootfs-x86.tar.gz",
-      "sha256": "b6c07a525d0d63b72420ad37eb27f23477f0dfb9dafed66ae456ed0aa5f46d32",
-      "size_bytes": 15075565,
-      "unpacked_size_bytes": 36130572
+      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-18d129b8952a0962c59baad23ae1b30605e9b62a/openwrt-rootfs-x86.tar.gz",
+      "sha256": "51f3f4414e2bd74d6b7d1e283e90830ae0ee417173a10a136ba00159caee73ca",
+      "size_bytes": 15081064,
+      "unpacked_size_bytes": 36149347
     },
     "mips": {
       "filename": "openwrt-rootfs-mips.tar.gz",
-      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-84ca9c578b2b036adbd14d245ed1c9ededf5d49b/openwrt-rootfs-mips.tar.gz",
-      "sha256": "c66c1464c377d94e653aededfeb9b3f8eb56bb0f67a4a0e531150208b1367be5",
-      "size_bytes": 14826030,
-      "unpacked_size_bytes": 40258953
+      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-18d129b8952a0962c59baad23ae1b30605e9b62a/openwrt-rootfs-mips.tar.gz",
+      "sha256": "af65feb008b65d6a0c50b65c2e923e4f484917d69cf36ca12b47725f5fd1f03e",
+      "size_bytes": 14834150,
+      "unpacked_size_bytes": 40273632
     },
     "mipsel": {
       "filename": "openwrt-rootfs-mipsel.tar.gz",
-      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-84ca9c578b2b036adbd14d245ed1c9ededf5d49b/openwrt-rootfs-mipsel.tar.gz",
-      "sha256": "656bf59cc95a48eba96d473bbf590536f719f39cb68bd01dc9e01144c827bf2d",
-      "size_bytes": 14756883,
-      "unpacked_size_bytes": 40262769
+      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-18d129b8952a0962c59baad23ae1b30605e9b62a/openwrt-rootfs-mipsel.tar.gz",
+      "sha256": "ed7d033c3441d22bc40eddfaf5dea9e00cd68ef14f42155fb9a20b4168ce6f8c",
+      "size_bytes": 14764446,
+      "unpacked_size_bytes": 40277448
     },
     "riscv64": {
       "filename": "openwrt-rootfs-riscv64.tar.gz",
-      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-84ca9c578b2b036adbd14d245ed1c9ededf5d49b/openwrt-rootfs-riscv64.tar.gz",
-      "sha256": "00920a577b41356885c99f16e45471ee5bb0650beb05efc46fec095d37bf9a7d",
-      "size_bytes": 14893717,
-      "unpacked_size_bytes": 35551700
+      "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-18d129b8952a0962c59baad23ae1b30605e9b62a/openwrt-rootfs-riscv64.tar.gz",
+      "sha256": "15463f1dc6af4f3dd4d9eb922e4a6244f8c4cbf91c61b46074287b672a602303",
+      "size_bytes": 14899461,
+      "unpacked_size_bytes": 35566379
     }
   },
   "artifact": {
     "filename": "openwrt-rootfs.tar.gz",
-    "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-84ca9c578b2b036adbd14d245ed1c9ededf5d49b/openwrt-rootfs.tar.gz",
-    "sha256": "13679f15fdc519373bca751db6f972a5e5105c7bb4d0f40a50b8b4ed6379a122",
-    "size_bytes": 91363074
+    "url": "https://github.com/t0fox/z2ow/releases/download/openwrt-18d129b8952a0962c59baad23ae1b30605e9b62a/openwrt-rootfs.tar.gz",
+    "sha256": "03b128cacbef68d3c441acc7bfa475d0a92e364148b55dba79346692187cc0dd",
+    "size_bytes": 91372101
   },
   "signing": {
     "key_id": "916b1459a03961d66af48ddb2165afbed3c0d7445f75c8b7c95adbb5fc044bae"
