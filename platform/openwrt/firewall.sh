@@ -372,7 +372,7 @@ z2k_ow_fw_check() {
         fi
         # Сбой очереди наблюдения отдельно виден в диагностике. Основной
         # обработчик продолжает работать при недоступности DNS-наблюдателя.
-        if [ "${Z2K_GV_SERVER_REPLY2:-0}" = 1 ] && [ "${Z2K_CATEGORY_YOUTUBE:-1}" != 0 ]; then
+        if [ "${Z2K_GV_SERVER_REPLY2:-1}" = 1 ] && [ "${Z2K_CATEGORY_YOUTUBE:-1}" != 0 ]; then
             (
                 _gv="${Z2K_ADAPTER_DIR:-${Z2K_ROOT:-/usr/lib/z2k}/platform/openwrt}/gvsub.sh"
                 [ -r "$_gv" ] && . "$_gv" && z2k_ow_gvsub_reconcile
@@ -457,13 +457,11 @@ z2k_ow_fw_verify() {
             echo "z2k-openwrt: fw_verify: неполные правила очереди $_q в $2" >&2
             return 1; }
     done
-    if [ "${Z2K_GV_SERVER_REPLY2:-0}" = 1 ] && [ "${Z2K_CATEGORY_YOUTUBE:-1}" != 0 ]; then
-        if ! command -v z2k_ow_preflight_verify >/dev/null 2>&1; then
-            . "${Z2K_ADAPTER_DIR:-${Z2K_ROOT:-/usr/lib/z2k}/platform/openwrt}/preflight.sh" || return 1
-        fi
-        # Код 2 выделяет повреждение отдельной таблицы при исправной очереди.
-        z2k_ow_preflight_verify || return 2
+    if ! command -v z2k_ow_preflight_verify >/dev/null 2>&1; then
+        . "${Z2K_ADAPTER_DIR:-${Z2K_ROOT:-/usr/lib/z2k}/platform/openwrt}/preflight.sh" || return 1
     fi
+    # Код 2 выделяет повреждение отдельной таблицы при исправной очереди.
+    z2k_ow_preflight_verify || return 2
     return 0
 }
 

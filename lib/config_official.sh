@@ -31,7 +31,7 @@ z2k_gvsub_ensure_ipfile() {
         fi
         rm -f "$tmp"
         exit 1
-    ) 2>/dev/null || :
+    ) 2>/dev/null
 }
 
 # ==============================================================================
@@ -1636,14 +1636,13 @@ generate_nfqws2_opt_from_strategies() {
         printf '%s' "$_out"
     }
     local Z2K_GV_SERVER_REPLY2 Z2K_PREFLIGHT_STEP=""
-    Z2K_GV_SERVER_REPLY2=$(safe_config_read "Z2K_GV_SERVER_REPLY2" "${ZAPRET2_DIR:-/opt/zapret2}/config" "0")
+    Z2K_GV_SERVER_REPLY2=$(safe_config_read "Z2K_GV_SERVER_REPLY2" "${ZAPRET2_DIR:-/opt/zapret2}/config" "1")
     # Файл проверяем на существование так же, как у z2k_sni_pick: инстанс,
     # чьей функции нет в движке, валит его в error() на каждом пакете профиля.
     if [ "$Z2K_GV_SERVER_REPLY2" = "1" ] && [ "$category_youtube" != 0 ] \
        && [ -f "${Z2K_LUA_DIR:-${ZAPRET2_DIR:-/opt/zapret2}/lua}/z2k-preflight.lua" ]; then
-        # Повторный SYN поддерживается в OpenWrt через IPv4 masquerade.
-        # Обрыв начала в 58983 был на разрезанной пробе; посылаем ClientHello целиком.
-        Z2K_PREFLIGHT_STEP="--in-range=a --out-range=a --payload=all --lua-desync=z2k_preflight:pos=none:pieces=1:keepts:sni=www.google.com:timeout=4"
+        # Как в z2k, init снимает :v6 перед запуском при отключённом IPv6 или NAT66.
+        Z2K_PREFLIGHT_STEP="--in-range=a --out-range=a --payload=all --lua-desync=z2k_preflight:pos=none:pieces=1:keepts:sni=www.google.com:timeout=4:v6"
     fi
 
     # При известном SNI кэш YouTube должен попасть в yt_tcp даже на общем
@@ -2188,7 +2187,7 @@ create_official_config() {
     # Apply active WARP lists to decapsulated WireGuard-server clients only
     # when explicitly enabled; preserve this opt-in across regeneration.
     local saved_Z2K_WARP_WDTT="0"
-    local saved_Z2K_QUIC_OFF="0" saved_Z2K_YT_QUIC_OFF="0" saved_Z2K_GV_SERVER_REPLY2="0"
+    local saved_Z2K_QUIC_OFF="0" saved_Z2K_YT_QUIC_OFF="0" saved_Z2K_GV_SERVER_REPLY2="1"
     # Час ночного автообновления (issue #60). Читается планировщиком
     # (files/z2k-scheduler.sh), ставится в панели: «Режимы» → Автообновление.
     local saved_Z2K_AU_HOUR="02"
@@ -2252,7 +2251,7 @@ create_official_config() {
         case "$saved_Z2K_QUIC_OFF" in 0|1) ;; *) saved_Z2K_QUIC_OFF=0 ;; esac
         saved_Z2K_YT_QUIC_OFF=$(safe_config_read "Z2K_YT_QUIC_OFF" "$config_file" "0")
         case "$saved_Z2K_YT_QUIC_OFF" in 0|1) ;; *) saved_Z2K_YT_QUIC_OFF=0 ;; esac
-        saved_Z2K_GV_SERVER_REPLY2=$(safe_config_read "Z2K_GV_SERVER_REPLY2" "$config_file" "0")
+        saved_Z2K_GV_SERVER_REPLY2=$(safe_config_read "Z2K_GV_SERVER_REPLY2" "$config_file" "1")
         case "$saved_Z2K_GV_SERVER_REPLY2" in 0|1) ;; *) saved_Z2K_GV_SERVER_REPLY2=0 ;; esac
         saved_Z2K_TIKTOK_FEED_ENABLED=$(safe_config_read "Z2K_TIKTOK_FEED_ENABLED" "$config_file" "0")
         saved_Z2K_TIKTOK_MODE=$(safe_config_read "Z2K_TIKTOK_MODE" "$config_file" "auto")

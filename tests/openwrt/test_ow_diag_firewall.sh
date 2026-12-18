@@ -32,6 +32,7 @@ EOF
 printf '%s\000' "$T/runtime/nfq2/nfqws2" > "$T/proc/4242/cmdline"
 cat > "$T/config" <<'EOF'
 QNUM=200
+Z2K_GV_SERVER_REPLY2=0
 EOF
 cat > "$T/ruleset" <<'EOF'
 table inet zapret2 {
@@ -60,6 +61,9 @@ assert_out "incoming traffic packet and byte counters are shown" 'NFQUEUE IN  pa
 assert_not_out "wrong queue number and fw4 queue counters are excluded" 'packets=99|packets=77'
 
 assert_out "при выключенной опции preflight не требуется" 'NAT/MSS=disabled'
+sed -i '/^Z2K_GV_SERVER_REPLY2=/d' "$T/config"
+run_diag
+assert_out "Без явного ключа диагностика проверяет NAT и DNS" 'NAT/MSS=failed профиль=missing gvsub=failed'
 printf 'Z2K_GV_SERVER_REPLY2=1\nZ2K_CATEGORY_YOUTUBE=1\n' >> "$T/config"
 run_diag
 assert_out "потерю preflight видно при исправной основной очереди" 'NAT/MSS=failed профиль=missing gvsub=failed'

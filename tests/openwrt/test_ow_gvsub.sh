@@ -30,6 +30,9 @@ touch "$NFT_CALLS"
 . "$REPO/platform/openwrt/paths.sh"
 . "$REPO/platform/openwrt/gvsub.sh"
 
+unset Z2K_GV_SERVER_REPLY2 Z2K_CATEGORY_YOUTUBE
+z2k_ow_gvsub_wanted && _t_ok || _t_bad "Без заданных ключей gvsub должен работать"
+Z2K_CATEGORY_YOUTUBE=0 z2k_ow_gvsub_wanted && _t_bad "Без категории YouTube gvsub должен отключаться" || _t_ok
 Z2K_GV_SERVER_REPLY2=0 Z2K_CATEGORY_YOUTUBE=1
 export Z2K_GV_SERVER_REPLY2 Z2K_CATEGORY_YOUTUBE INIT_APPLY_FW=1
 z2k_ow_gvsub_wanted && _t_bad "выключенный режим считается активным" || _t_ok

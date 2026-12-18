@@ -9,7 +9,7 @@ Z2K_GVSUB_PID="${Z2K_GVSUB_PID:-${Z2K_RUN:-/tmp/z2k/runtime}/gvsub.pid}"
 Z2K_GVSUB_TABLE="${Z2K_GVSUB_TABLE:-z2k_gvsub}"
 
 z2k_ow_gvsub_wanted() {
-    [ "${Z2K_GV_SERVER_REPLY2:-0}" = 1 ] && [ "${Z2K_CATEGORY_YOUTUBE:-1}" != 0 ]
+    [ "${Z2K_GV_SERVER_REPLY2:-1}" = 1 ] && [ "${Z2K_CATEGORY_YOUTUBE:-1}" != 0 ]
 }
 
 z2k_ow_gvsub_remove() {

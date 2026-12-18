@@ -127,17 +127,21 @@ z2k_ow_config_fingerprint() {
     } | z2k_ow_hash_text
 }
 
-z2k_ow_config_looks_valid() {
+z2k_ow_prepare_cached_config() {
     [ -s "$Z2K_CONFIG" ] || return 1
-    grep -q '^NFQWS2_OPT="' "$Z2K_CONFIG" || return 1
-    # The generated multiline assignment must have a closing quote.  This is
-    # deliberately a cheap structural gate used only to adopt an old config
-    # that predates the generation marker; dirty configs still regenerate.
+    # Старые профили без ключа могли быть собраны с отключённой проверкой.
+    # Пересобираем их один раз, чтобы панель и nfqws2 видели одно состояние.
+    grep -qE '^Z2K_GV_SERVER_REPLY2=[01]$' "$Z2K_CONFIG" || return 1
     awk '
         /^NFQWS2_OPT="/ { in_opt=1; next }
         in_opt && /^"[[:space:]]*$/ { found=1; exit }
         END { exit(found ? 0 : 1) }
-    ' "$Z2K_CONFIG"
+    ' "$Z2K_CONFIG" || return 1
+    # После перезагрузки конфиг остался на диске, а список адресов в tmpfs
+    # исчез. Восстанавливаем его до запуска nfqws2, сохраняя известные адреса.
+    if grep -qF -- "--ipset=$Z2K_GVSUB_IPS " "$Z2K_CONFIG"; then
+        z2k_gvsub_ensure_ipfile || return 1
+    fi
 }
 
 z2k_ow_config_backup_prune() {
@@ -162,7 +166,7 @@ z2k_ow_generate() {
     [ -f "${Z2K_AU_DIRTY_TREE_FILE:-}" ] && _dirty=1
     if [ "$_force" != "1" ] && [ "$_dirty" = "0" ] && [ -s "$Z2K_CONFIG_GENERATION_MARKER" ]; then
         _old=$(cat "$Z2K_CONFIG_GENERATION_MARKER" 2>/dev/null)
-        if [ "$_old" = "$_fp" ] && z2k_ow_config_looks_valid; then
+        if [ "$_old" = "$_fp" ] && z2k_ow_prepare_cached_config; then
             return 0
         fi
     fi
@@ -170,7 +174,7 @@ z2k_ow_generate() {
     # the first restart after upgrading the adapter; subsequent starts are
     # guarded by the content fingerprint.
     if [ "$_force" != "1" ] && [ "$_dirty" = "0" ] && \
-       [ ! -s "$Z2K_CONFIG_GENERATION_MARKER" ] && z2k_ow_config_looks_valid; then
+       [ ! -s "$Z2K_CONFIG_GENERATION_MARKER" ] && z2k_ow_prepare_cached_config; then
         mkdir -p "$(dirname "$Z2K_CONFIG_GENERATION_MARKER")" 2>/dev/null || return 1
         printf '%s\n' "$_fp" > "$Z2K_CONFIG_GENERATION_MARKER" || return 1
         return 0

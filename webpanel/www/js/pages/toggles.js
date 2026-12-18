@@ -476,9 +476,9 @@ function renderTgDiagnostics(report) {
 const TOGGLE_DEFS = [
   { key: "category_youtube", name: "YouTube",
     desc: "Обход для YouTube и Googlevideo, включая QUIC. Выключите, чтобы эти сервисы работали напрямую." },
-  { key: "gv_preflight", name: "YouTube и Google Play: проверка ответа сервера",
-    desc: "Для видео YouTube и загрузок Google Play при отсутствии TLS-ответа: роутер проверяет соединение сам, затем повторяет подключение устройства. Возможна короткая задержка; если проверка не удалась, остаются штатные стратегии. Только TCP по IPv4." },
-  { key: "yt_quic_off", name: "YouTube без QUIC",
+  { key: "gv_preflight", name: "YouTube и Google Play: проверка ответа сервера", youtubeOnly: true,
+    desc: "Включено по умолчанию. Если сервер не отвечает при установке TLS, роутер сам проверяет соединение и повторяет подключение устройства. Возможна короткая задержка. При неудаче остаются штатные стратегии. Работает по TCP через IPv4 и через IPv6 без NAT." },
+  { key: "yt_quic_off", name: "YouTube без QUIC", youtubeOnly: true,
     desc: "Включите, если видео YouTube долго начинает воспроизведение. Роутер сразу отклоняет QUIC, чтобы приложение перешло на TCP." },
   { key: "quic_off", name: "Весь QUIC через TCP",
     desc: "Роутер отклоняет подключения QUIC, чтобы браузер или приложение сразу перешли на TCP. Домены из исключений сохраняют QUIC." },
@@ -1574,6 +1574,7 @@ export async function renderToggles() {
           <div class="t-text">
             <div class="t-name">${t.name}</div>
             <div class="t-desc">${t.desc}</div>
+            ${t.youtubeOnly ? '<div class="t-desc yt-off-note" hidden>Недоступно, пока выключена категория YouTube.</div>' : ""}
             ${t.extra || ""}
           </div>
           <label class="switch is-unknown" aria-busy="true">
@@ -1914,7 +1915,12 @@ export async function renderToggles() {
         const state = row.querySelector("#fastroute-status");
         if (state) state.textContent = s.toggles.fastroute_status || "Состояние маршрутного кэша недоступно.";
       }
-      setLockAware(box, ["gv_preflight", "yt_quic_off"].includes(t.key) && s.toggles.category_youtube !== "1");
+      const youtubeDisabled = t.youtubeOnly && s.toggles.category_youtube !== "1";
+      setLockAware(box, !!youtubeDisabled);
+      if (t.youtubeOnly) {
+        const note = row.querySelector(".yt-off-note");
+        if (note) note.hidden = !youtubeDisabled;
+      }
       // Повторная загрузка не должна вешать второй обработчик: два POST'а
       // на один клик — два конкурентных рестарта сервиса.
       if (!box.dataset.wired) {

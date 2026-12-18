@@ -10,6 +10,7 @@ cat > "$T/bin/nft" <<'EOF'
 #!/bin/sh
 printf '%s\n' "$*" >> "$NFT_CALLS"
 case "$*" in
+    "-t list ruleset") cat "$NFT_RULESET"; exit "${NFT_RULESET_RC:-0}" ;;
     "list chain inet z2k_preflight postrouting") [ "${NFT_HAS_CHAIN:-0}" = 1 ] ;;
     "list table inet z2k_preflight") [ "${NFT_HAS_TABLE:-0}" = 1 ] ;;
     "-f -") cat > "$NFT_BATCH"; exit "${NFT_BATCH_RC:-0}" ;;
@@ -22,6 +23,45 @@ export Z2K_TMP="$T/tmp" DESYNC_MARK=0x40000000 INIT_APPLY_FW=1
 . "$REPO/platform/openwrt/paths.sh"
 . "$REPO/platform/openwrt/preflight.sh"
 
+export NFT_RULESET="$T/ruleset"
+_step='--lua-desync=z2k_preflight:pos=none:pieces=1:keepts:sni=www.google.com:timeout=4'
+_opts="$_step:v6 --lua-desync=circular:key=gv_tcp --new
+--filter-tcp=443 $_step:v6"
+_v4="$_step --lua-desync=circular:key=gv_tcp --new
+--filter-tcp=443 $_step"
+_gated() {
+    NFQWS2_OPT="$_opts" DISABLE_IPV6="$1"
+    z2k_ow_preflight_v6_gate || return 1
+    printf '%s' "$NFQWS2_OPT"
+}
+cat > "$NFT_RULESET" <<'EOF'
+table ip nat {
+    masquerade
+}
+table inet fw4 {
+    meta nfproto ipv4 masquerade
+    counter comment "masquerade"
+}
+EOF
+assert_eq "IPv4 NAT не отключает проверку через обычный IPv6" "$_opts" "$(_gated 0)"
+assert_eq "При отключённом IPv6 оба профиля остаются на IPv4" "$_v4" "$(_gated 1)"
+assert_eq "При ошибке после частичного вывода nft остаётся IPv4" "$_v4" "$(NFT_RULESET_RC=1 _gated 0)"
+printf 'table ip6 nat {\n    snat to 2001:db8::1\n}\n' >> "$NFT_RULESET"
+assert_eq "SNAT в отдельной таблице ip6 отключает проверку через IPv6" "$_v4" "$(_gated 0)"
+printf 'table inet fw4 {\n    meta nfproto ipv6 masquerade\n}\n' > "$NFT_RULESET"
+assert_eq "Маскарадинг IPv6 в fw4 отключает проверку через IPv6" "$_v4" "$(_gated 0)"
+printf 'table inet fw4 {\n    masquerade\n}\n' > "$NFT_RULESET"
+assert_eq "Общее правило для двух семейств учитывается" "$_v4" "$(_gated 0)"
+: > "$NFT_RULESET"
+assert_eq "До загрузки fw4 остаётся IPv4" "$_v4" "$(_gated 0)"
+NFQWS2_OPT="$_opts" Z2K_GV_SERVER_REPLY2=0 z2k_ow_preflight_wanted \
+    && _t_ok || _t_bad "Смена флага без пересборки сняла NAT при активном шаге"
+NFQWS2_OPT='--filter-tcp=443' Z2K_GV_SERVER_REPLY2=1 z2k_ow_preflight_wanted \
+    && _t_bad "Без шага в профиле правило NAT не требуется" || _t_ok
+
+unset Z2K_GV_SERVER_REPLY2 Z2K_CATEGORY_YOUTUBE
+z2k_ow_preflight_wanted && _t_ok || _t_bad "Без заданных ключей preflight должен работать"
+Z2K_CATEGORY_YOUTUBE=0 z2k_ow_preflight_wanted && _t_bad "Без категории YouTube preflight должен отключаться" || _t_ok
 Z2K_GV_SERVER_REPLY2=0 Z2K_CATEGORY_YOUTUBE=1
 export Z2K_GV_SERVER_REPLY2 Z2K_CATEGORY_YOUTUBE
 z2k_ow_preflight_apply && _t_ok || _t_bad "выключенная проверка удаляет свою таблицу"

@@ -4,8 +4,46 @@
 Z2K_PREFLIGHT_TABLE="${Z2K_PREFLIGHT_TABLE:-z2k_preflight}"
 
 z2k_ow_preflight_wanted() {
-    [ "${Z2K_GV_SERVER_REPLY2:-0}" = 1 ] \
+    # Как в z2k, правило NAT следует за собранным профилем. Смена флага
+    # до пересборки не должна лишать ещё активный шаг повторного SYN.
+    if [ "${NFQWS2_OPT+x}" = x ]; then
+        case "$NFQWS2_OPT" in
+            *--lua-desync=z2k_preflight:*) return 0 ;;
+            *) return 1 ;;
+        esac
+    fi
+    # Диагностика читает только флаги, не исполняя конфиг.
+    [ "${Z2K_GV_SERVER_REPLY2:-1}" = 1 ] \
         && [ "${Z2K_CATEGORY_YOUTUBE:-1}" != 0 ]
+}
+
+# Проверяем все таблицы ip6 и inet, включая пользовательские. Не загружаем
+# содержимое наборов адресов. Неполный вывод nft не доказывает отсутствие NAT.
+z2k_ow_preflight_native_v6() {
+    [ "${DISABLE_IPV6:-1}" = 0 ] || return 1
+    { nft -t list ruleset 2>/dev/null && printf '\n%s\n' 'z2k-ruleset-complete'; } |
+        awk '
+            $1 == "table" {
+                relevant = ($2 == "ip6" || $2 == "inet")
+                if ($2 == "inet" && $3 == "fw4") fw4 = 1
+            }
+            $1 == "z2k-ruleset-complete" {complete = 1}
+            relevant {
+                sub(/ comment ".*/, "")
+                if (/meta nfproto ipv4[[:space:]]/) next
+                if (/(^|[[:space:]])(masquerade|snat)([[:space:]]|$)/) nat = 1
+            }
+            END {exit !(complete && fw4 && !nat)}
+        '
+}
+
+z2k_ow_preflight_v6_gate() {
+    case "${NFQWS2_OPT:-}" in *--lua-desync=z2k_preflight:*:v6*) ;; *) return 0 ;; esac
+    z2k_ow_preflight_native_v6 && return 0
+    # Меняем только аргументы текущего запуска. При смене сети решение
+    # принимается заново, сохранённый профиль остаётся общим с z2k.
+    NFQWS2_OPT=$(printf '%s\n' "$NFQWS2_OPT" |
+        sed -E 's/(--lua-desync=z2k_preflight:[^[:space:]]*):v6([[:space:]]|$)/\1\2/g')
 }
 
 z2k_ow_preflight_remove() {

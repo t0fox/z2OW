@@ -336,6 +336,7 @@ _z2k_ow_start_service_impl() {
 
     local _base _qnum
     _base="$(z2k_ow_optbase)" || return 1
+    z2k_ow_preflight_v6_gate || return 1
     _qnum="${QNUM:-200}"
 
     # Только квитанция доступна для записи рабочему процессу nfqws2.

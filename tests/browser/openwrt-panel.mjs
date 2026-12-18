@@ -62,7 +62,7 @@ const statusFixture = {
   ok: true, installed: 'p-86.1', running: true, service: 'active', platform: 'openwrt',
   toggles: {
     game_warp: '0', category_youtube: '1', category_rkn: '1', category_discord_voice: '1',
-    gv_preflight: '0', yt_quic_off: '0', quic_off: '0',
+    gv_preflight: '1', yt_quic_off: '0', quic_off: '0',
     customd: '0', dynamic_ttl: '1',
     ppe: '1', auto_update: '1', media_nightly: '1', autohostlist: '0', fastroute: '0', dns_redirect: '0',
     fastroute_available: '0', flowoffload: 'hardware',
@@ -1375,7 +1375,7 @@ function assertSwitchVisuals(visuals, expected, label) {
 
 async function runSwitchVisualTests() {
   const switchKeys = ['category_youtube', 'category_rkn', 'category_discord_voice', 'gv_preflight', 'yt_quic_off', 'quic_off', 'customd',
-    'dynamic_ttl', 'ppe', 'fastroute', 'auto_update', 'media_nightly', 'autohostlist'];
+    'dynamic_ttl', 'ppe', 'fastroute', 'dns_redirect', 'auto_update', 'media_nightly', 'autohostlist'];
   const values = state => Object.fromEntries(switchKeys.map(key => [key, state[key] || '0']));
   const allOn = values(Object.fromEntries(switchKeys.map(key => [key, '1'])));
   const allOff = values({});
@@ -1494,6 +1494,20 @@ async function runSwitchVisualTests() {
   assertSwitchVisuals(await readSwitchVisuals(off.page), allOff, 'все режимы выключены');
   assert.deepEqual(off.togglePosts, [], 'GET /status со всеми нулями не отправляет POST');
   await off.page.close();
+
+  const video = await createPage({ state: { category_youtube: '0' } });
+  await video.page.goto(`${base}/#/toggles`);
+  const row = video.page.locator('[data-key="gv_preflight"]');
+  const note = row.locator('.yt-off-note');
+  await note.waitFor({ state: 'visible', timeout: 3000 });
+  assert.ok(await row.locator('input').isChecked(), 'выключение категории сохраняет проверку ответа');
+  assert.ok(await row.locator('input').isDisabled(), 'без категории переключатель недоступен');
+  video.setState({ category_youtube: '1' });
+  await video.page.reload();
+  await video.page.waitForSelector('[data-key="gv_preflight"] input:enabled:checked', { state: 'attached', timeout: 3000 });
+  assert.ok(await note.isHidden(), 'после включения YouTube пояснение скрывается');
+  assert.deepEqual(video.togglePosts, [], 'чтение категории не перезаписывает настройки видео');
+  await video.page.close();
 
   const mixedPage = await createPage({ state: mixed });
   await mixedPage.page.goto(`${base}/#/toggles`);

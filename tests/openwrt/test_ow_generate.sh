@@ -31,6 +31,35 @@ _t_ok  # генерация отработала штатным кодом
 CFG="$Z2K_CONFIG"
 assert_file "конфиг создан" "$CFG"
 
+# Общие переключатели из z2k_toggle_defaults в z2k p-89.9. Проверяем
+# фактический результат установки с путями и настройками OpenWrt.
+for _key in ENABLED DISABLE_CUSTOM Z2K_CATEGORY_YOUTUBE Z2K_CATEGORY_RKN \
+    Z2K_CATEGORY_DISCORD_VOICE Z2K_CIRCULAR_RESET Z2K_DISCORD_UPDATE_TLS_TIMEOUT \
+    Z2K_PADENCAP Z2K_NFQWS2_TEMPLATES Z2K_DYNAMIC_TTL Z2K_INSTA_DNS \
+    Z2K_SNI_STALL Z2K_GV_SERVER_REPLY2 Z2K_AUTO_UPDATE_ENABLED Z2K_MEDIA_NIGHTLY; do
+    assert_eq "Умолчание z2k для $_key" 1 "$(safe_config_read "$_key" "$CFG" '')"
+done
+for _key in GAME_WARP_ENABLED TG_PROXY_USER_DISABLED Z2K_INJECT_TLS_MODS \
+    Z2K_QUIC_OFF Z2K_YT_QUIC_OFF Z2K_PANEL_AUTH Z2K_AUTOHOSTLIST Z2K_WARP_WDTT; do
+    assert_eq "Умолчание z2k для $_key" 0 "$(safe_config_read "$_key" "$CFG" '')"
+done
+assert_contains "Сразу после установки есть шаг проверки ответа z2k" "$CFG" \
+    "--lua-desync=z2k_preflight:pos=none:pieces=1:keepts:sni=www.google.com:timeout=4:v6"
+assert_contains "Профиль читает адреса DNS из tmpfs" "$CFG" "--ipset=$Z2K_GVSUB_IPS "
+
+# На следующей загрузке tmpfs пуст, но основной конфиг по-прежнему актуален.
+z2k_ow_generate >"$T/gen-repeat.log" 2>&1 || _t_bad "Повторный запуск после установки"
+rm -f "$Z2K_GVSUB_IPS"
+(
+    create_official_config() { return 1; }
+    z2k_ow_generate
+) && _t_ok || _t_bad "Для восстановления tmpfs не нужна пересборка конфига"
+assert_contains "После перезагрузки есть заглушка IPv4" "$Z2K_GVSUB_IPS" "0.0.0.0/32"
+assert_contains "После перезагрузки есть заглушка IPv6" "$Z2K_GVSUB_IPS" "::/128"
+printf '192.0.2.1\n' >> "$Z2K_GVSUB_IPS"
+z2k_ow_generate || _t_bad "Ошибка при повторном запуске"
+assert_contains "Повторный запуск сохраняет известные адреса" "$Z2K_GVSUB_IPS" "192.0.2.1"
+
 # --- настоящие z2k-стратегии, а не stock zapret2 ---
 NFQWS="$(sed -n '/^NFQWS2_OPT="/,/^"$/p' "$CFG")"
 [ -n "$NFQWS" ] && _t_ok || _t_bad "NFQWS2_OPT пуст"
@@ -118,6 +147,15 @@ assert_eq "FLOWOFFLOAD mode reader is BusyBox-safe" "software" \
 CONFIG_FILE="$CFG"
 export CONFIG_FILE
 . "$REPO/webpanel/cgi/actions.sh"
+# Меняем состояние настоящим обработчиком CGI при остановленной службе.
+(
+    is_running() { return 1; }
+    set -u
+    toggle_gv_preflight 0
+) && _t_ok || _t_bad "Панель не смогла выключить проверку ответа"
+assert_contains "Нулевое значение записано" "$CFG" "Z2K_GV_SERVER_REPLY2=0"
+assert_not_contains "Выключение убирает шаг Lua" "$CFG" "--lua-desync=z2k_preflight:"
+assert_not_contains "Выключение убирает профиль DNS" "$CFG" "--ipset=$Z2K_GVSUB_IPS "
 set_flag FLOWOFFLOAD software "$CFG"
 if ( set -u; z2k_ow_flowoffload_regenerate software ); then
     _t_ok
@@ -125,6 +163,26 @@ else
     _t_bad "FLOWOFFLOAD regeneration works in WebPanel nounset context"
 fi
 assert_contains "WebPanel regeneration keeps selected FLOWOFFLOAD" "$CFG" "FLOWOFFLOAD=software"
+assert_contains "Другой тумблер не отменяет ручное отключение" "$CFG" "Z2K_GV_SERVER_REPLY2=0"
+assert_not_contains "Другой тумблер не возвращает шаг Lua" "$CFG" "--lua-desync=z2k_preflight:"
+
+(
+    is_running() { return 1; }
+    set -u
+    toggle_gv_preflight 1
+) && _t_ok || _t_bad "Панель не смогла включить проверку ответа"
+assert_contains "Ручное включение вернуло профиль DNS" "$CFG" "--ipset=$Z2K_GVSUB_IPS "
+assert_contains "Ручное включение вернуло шаг Lua" "$CFG" "--lua-desync=z2k_preflight:"
+
+# Имитация обновления со старой версии без ключа и без метки генерации.
+set_flag Z2K_GV_SERVER_REPLY2 0 "$CFG"
+z2k_ow_generate >"$T/gen-off.log" 2>&1 || _t_bad "Подготовка старого профиля"
+assert_not_contains "В старом профиле шаг отсутствует" "$CFG" "--lua-desync=z2k_preflight:"
+sed -i '/^Z2K_GV_SERVER_REPLY2=/d' "$CFG"
+rm -f "$Z2K_CONFIG_GENERATION_MARKER"
+z2k_ow_generate >"$T/gen-update.log" 2>&1 || _t_bad "Обновление старого конфига"
+assert_contains "Без ключа включается умолчание z2k" "$CFG" "Z2K_GV_SERVER_REPLY2=1"
+assert_contains "Старый профиль обновлён вместе с флагом" "$CFG" "--lua-desync=z2k_preflight:"
 
 # --- user-owned strategy/list sources are the sources the generator consumes ---
 # A strategy written by the panel must change the generated NFQWS2_OPT, not

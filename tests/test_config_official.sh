@@ -265,6 +265,16 @@ done
 printf "\n--- DNS-наблюдение для видео и Google Play включается вместе с проверкой ответа ---\n"
 Z2K_GVSUB_IPS="$MOCK_DIR/gv-ips-contract.txt"
 export Z2K_GVSUB_IPS
+_gvsub_default=$(run_generator gvsub-default 'ENABLED=1' '')
+assert_contains "Без ключа в конфиге активен профиль по адресам DNS" "--ipset=$Z2K_GVSUB_IPS" "$_gvsub_default"
+assert_contains "Без ключа в конфиге включён шаг проверки ответа" '--lua-desync=z2k_preflight:' "$_gvsub_default"
+_gvsub_no_yt=$(run_generator gvsub-no-yt 'Z2K_CATEGORY_YOUTUBE=0' '')
+assert_not_contains "Без категории YouTube проверка ответа не применяется" 'z2k_preflight' "$_gvsub_no_yt"
+assert_not_contains "Без категории YouTube профиль по адресам отключён" '--ipset=' "$_gvsub_no_yt"
+_without_preflight_lua() { rm -f "$1/lua/z2k-preflight.lua"; }
+_gvsub_no_lua=$(run_generator gvsub-no-lua 'ENABLED=1' _without_preflight_lua)
+assert_not_contains "Без файла Lua нет вызова отсутствующей функции" 'z2k_preflight' "$_gvsub_no_lua"
+assert_not_contains "Без файла Lua нет вспомогательного профиля" '--ipset=' "$_gvsub_no_lua"
 _gvsub_on=$(run_generator gvsub-on 'ENABLED=1
 Z2K_GV_SERVER_REPLY2=1' '')
 assert_contains "DNS-наблюдение добавляет отдельный профиль по адресам" \
@@ -543,7 +553,7 @@ assert_contains "DNS redirect defaults on" "Z2K_DNS_REDIRECT=1" "$OW_FLAGS"
 assert_contains "TCP16 SNI stall defaults on" "Z2K_SNI_STALL=1" "$OW_FLAGS"
 assert_contains "video preflight on survives regeneration" "Z2K_GV_SERVER_REPLY2=1" "$OW_FLAGS"
 OW_FLAGS=$(test_openwrt_flags "preflight-default" "1" "1")
-assert_contains "video preflight defaults off when absent" "Z2K_GV_SERVER_REPLY2=0" "$OW_FLAGS"
+assert_contains "Без явной настройки проверка ответа включена как в z2k" "Z2K_GV_SERVER_REPLY2=1" "$OW_FLAGS"
 OW_FLAGS=$(test_openwrt_flags "preflight-invalid" "1" "1" "enabled")
 assert_contains "invalid video preflight value normalizes off" "Z2K_GV_SERVER_REPLY2=0" "$OW_FLAGS"
 
@@ -747,7 +757,9 @@ done
 #   - задано окно входящих (иначе диапазон пуст и инстанс не вызывается вовсе).
 for _k in rkn_tcp yt_tcp gv_tcp; do
     _line=$(printf '%s\n' "$_flat_doc" | grep -F "key=$_k" | head -1)
-    _before=$(printf '%s' "$_line" | sed 's/--lua-desync=circular.*//')
+    # --payload=all относится к проверке ответа перед ротатором. Любой
+    # ограничивающий фильтр и любые последующие --payload по-прежнему запрещены.
+    _before=$(printf '%s' "$_line" | sed 's/--lua-desync=circular.*//; s/--payload=all --lua-desync=z2k_preflight:[^ ]*//')
     assert_not_contains "$_k: фильтр payload не режет вызовы ротатора" "--payload=" "$_before"
     assert_contains     "$_k: окно входящих задано"                    "--in-range=" "$_line"
 done

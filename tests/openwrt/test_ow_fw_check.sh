@@ -88,6 +88,8 @@ z2k_ow_fw_apply() { echo "fw:apply" >> "$T/calls"; rm -f "$T/drop-prenat"; retur
 # test_ow_recovery.sh and is deliberately controlled here.
 z2k_ow_nfqws_consumer_ready() { return 0; }
 
+# Сначала изолируем основную таблицу от проверки NAT/MSS.
+Z2K_GV_SERVER_REPLY2=0
 # --- 1. healthy: rc 0, apply не звали ---
 z2k_ow_fw_check >/dev/null 2>&1
 assert_eq "healthy rc" "0" "$?"
@@ -169,6 +171,9 @@ table inet z2k_preflight {
     }
 }
 EOF
+unset Z2K_GV_SERVER_REPLY2
+z2k_ow_fw_verify >/dev/null 2>&1
+assert_eq "Без явной настройки проверяется таблица preflight" 2 "$?"
 Z2K_GV_SERVER_REPLY2=1 Z2K_CATEGORY_YOUTUBE=1
 sed 's/0x40000000/0x10000000/g' "$T/intact" > "$T/preflight"
 z2k_ow_fw_verify >/dev/null 2>&1

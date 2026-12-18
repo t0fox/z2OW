@@ -193,7 +193,7 @@ _ow_diag_preflight() {
     ow_pf=disabled
     ow_pf_profile=disabled
     ow_pf_dns=disabled
-    [ "${Z2K_GV_SERVER_REPLY2:-0}" = 1 ] && [ "${Z2K_CATEGORY_YOUTUBE:-1}" != 0 ] || return 0
+    [ "${Z2K_GV_SERVER_REPLY2:-1}" = 1 ] && [ "${Z2K_CATEGORY_YOUTUBE:-1}" != 0 ] || return 0
     ow_pf_cfg=missing
     grep -Eq -- '(^|[[:space:]"])--lua-desync=z2k_preflight([:[:space:]"]|$)' "$_cfg" && ow_pf_cfg=present
     ow_pf=failed

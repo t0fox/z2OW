@@ -14,7 +14,7 @@ printf '%s\n' '# strategy input' > "$T/root/lib/strategies.sh"
 printf '%s\n' '# utility input' > "$T/root/lib/utils.sh"
 printf '%s\n' 'strategy=1' > "$T/root/strats_new2.txt"
 printf '%s\n' 'strategy=1' > "$T/root/extra_strats/TCP/RKN/Strategy.txt"
-printf '%s\n' 'ENABLED=1' 'GAME_WARP_ENABLED=0' > "$T/etc/config"
+printf '%s\n' 'ENABLED=1' 'GAME_WARP_ENABLED=0' 'Z2K_GV_SERVER_REPLY2=0' > "$T/etc/config"
 ln -s "$T/etc/config" "$T/root/config"
 
 export Z2K_ROOT="$T/root" Z2K_LIB="$T/root/lib" Z2K_ETC="$T/etc"
@@ -32,7 +32,7 @@ create_official_config() {
     printf 'ENABLED=%s\nGAME_WARP_ENABLED=%s\n' \
         "$(sed -n 's/^ENABLED=//p' "$_cfg" | head -1)" \
         "$(sed -n 's/^GAME_WARP_ENABLED=//p' "$_cfg" | head -1)" > "$_cfg.new"
-    printf 'NFQWS2_OPT="\n--filter-tcp=443 --lua-desync=fake\n"\n' >> "$_cfg.new"
+    printf 'Z2K_GV_SERVER_REPLY2=0\nNFQWS2_OPT="\n--filter-tcp=443 --lua-desync=fake\n"\n' >> "$_cfg.new"
     mv -f "$_cfg.new" "$_cfg"
 }
 . "$REPO/platform/openwrt/generate.sh" || exit 1

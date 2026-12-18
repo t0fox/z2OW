@@ -20,6 +20,24 @@ export PATH="$T/bin:/usr/bin:/bin"
 cat > "$T/bin/nft" <<EOF
 #!/bin/sh
 echo "nft:\$*" >> "$T/calls"
+if [ "\$*" = "-f -" ]; then
+    cat > "$T/batch"
+    exit 0
+fi
+if [ "\$*" = "list table inet z2k_preflight" ]; then
+    grep -q 'add table inet z2k_preflight' "$T/batch" 2>/dev/null || exit 1
+    cat <<'TABLE'
+chain postrouting {
+    type nat hook postrouting priority srcnat - 1; policy accept;
+    meta nfproto ipv4 meta mark & 0x40000000 == 0x40000000 tcp dport 443 masquerade comment "z2k-openwrt: googlevideo preflight"
+}
+chain forward {
+    type filter hook forward priority mangle; policy accept;
+    ct direction reply tcp sport 443 tcp flags & (syn | rst) == syn tcp option maxseg size set rt mtu comment "z2k-openwrt: inbound HTTPS MSS"
+}
+TABLE
+    exit 0
+fi
 if [ "\$1" = "list" ] && [ "\$2" = "set" ]; then
     [ -f "$T/nft-noset" ] && exit 1
     case "\$5" in
@@ -97,6 +115,9 @@ z2k_load_adapter() {
     . "$REPO/platform/openwrt/paths.sh" || return 1
     . "$REPO/platform/openwrt/env.sh" || return 1
     . "$REPO/platform/openwrt/firewall.sh" || return 1
+    . "$REPO/platform/openwrt/preflight.sh" || return 1
+    . "$REPO/platform/openwrt/gvsub.sh" || return 1
+    z2k_ow_gvsub_running() { return 0; }
     return 0
 }
 z2k_ow_bootstrap() { echo "boot" >> "$T/calls"; return 0; }
@@ -163,11 +184,21 @@ assert_contains "nfqws получает каталог заданий" "$T/calls
 [ -f "$T/run/media/receipt" ] && _t_ok || _t_bad "квитанция задания не создана"
 assert_contains "happy tg" "$T/calls" "tg:1"
 assert_contains "happy rt" "$T/calls" "rt:1"
+assert_contains "Без отдельной настройки procd запускает наблюдатель DNS" "$T/calls" "instance:gvsub"
+assert_contains "Служба проверяет таблицу preflight" "$T/calls" "nft:list table inet z2k_preflight"
 assert_contains "happy warp" "$T/calls" "warp:1"
 assert_contains "happy fw applied" "$T/calls" "fw:apply"
 assert_contains "happy tg verified post-spawn" "$T/calls" "tg-verify"
 assert_contains "happy rt verified post-spawn" "$T/calls" "rt-verify"
 [ -f "$T/run/core-ready" ] && _t_ok || _t_bad "happy: core-ready не создан"
+
+printf 'Z2K_GV_SERVER_REPLY2=0\n' >> "$T/etc/config"
+_run
+assert_contains "При ручном отключении служба запускается" "$T/calls" "rc=0"
+assert_not_contains "Ручное отключение исключает запуск gvsub" "$T/calls" "instance:gvsub"
+assert_not_contains "Ручное отключение исключает проверку NAT" "$T/calls" "nft:list table inet z2k_preflight"
+sed -i '/^Z2K_GV_SERVER_REPLY2=/d' "$T/etc/config"
+unset Z2K_GV_SERVER_REPLY2
 
 # --- 2. fw_apply FAIL (pre-spawn): rc 1, rollback, TG/RT не стартовали ---
 : > "$T/fw-apply-fail" 2>/dev/null; printf '' > "$T/fw-apply-fail"
