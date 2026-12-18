@@ -35,3 +35,27 @@ z2k_ow_preflight_apply() {
             "$Z2K_PREFLIGHT_TABLE"
     } | nft -f -
 }
+
+# Проверяем обе цепочки независимо от правил основной очереди. nft может
+# дополнять шестнадцатеричные значения нулями и сокращать вывод сравнения.
+z2k_ow_preflight_verify() {
+    z2k_ow_preflight_wanted || return 0
+    nft list table inet "$Z2K_PREFLIGHT_TABLE" 2>/dev/null |
+        awk -v mark="${DESYNC_MARK:-0x40000000}" '
+            function hex(s) {s=tolower(s); sub(/^0x0*/, "", s); return s}
+            $1=="chain" {c=$2}
+            $1=="}" {c=""}
+            c=="postrouting" && /type nat hook postrouting / {post=1}
+            c=="forward" && /type filter hook forward / {fwd=1}
+            c=="postrouting" && /meta nfproto ipv4/ && /tcp dport 443 masquerade/ &&
+              /comment "z2k-openwrt: googlevideo preflight"/ {
+                for (i=1; i<=NF-5; i++)
+                    if ($i=="meta" && $(i+1)=="mark" && $(i+2)=="&" &&
+                       hex($(i+3))==hex(mark) && $(i+4)=="==" && hex($(i+5))==hex(mark)) nat=1
+            }
+            c=="forward" && /ct direction reply/ && /tcp sport 443 / &&
+              /tcp flags .*syn/ && /tcp option maxseg size set rt mtu/ &&
+              /comment "z2k-openwrt: inbound HTTPS MSS"/ {mss=1}
+            END {exit !(post && nat && fwd && mss)}
+        '
+}

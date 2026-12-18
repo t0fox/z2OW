@@ -59,6 +59,20 @@ assert_out "outgoing traffic packet and byte counters are shown" 'NFQUEUE OUT pa
 assert_out "incoming traffic packet and byte counters are shown" 'NFQUEUE IN  packets=7 bytes=700'
 assert_not_out "wrong queue number and fw4 queue counters are excluded" 'packets=99|packets=77'
 
+assert_out "при выключенной опции preflight не требуется" 'NAT/MSS=disabled'
+printf 'Z2K_GV_SERVER_REPLY2=1\nZ2K_CATEGORY_YOUTUBE=1\n' >> "$T/config"
+run_diag
+assert_out "потерю preflight видно при исправной основной очереди" 'NAT/MSS=failed профиль=missing gvsub=failed'
+assert_out "при отсутствии preflight проверка не проходит" 'static contract    : failed'
+printf '%s\000' '--lua-desync=z2k_preflight:pos=none' >> "$T/proc/4242/cmdline"
+run_diag
+assert_out "наличие шага Lua проверяется у потребителя очереди" 'NAT/MSS=failed профиль=present'
+sh "$REPO/platform/openwrt/diag.sh" health > "$T/output" 2>&1
+assert_out "сводка показывает неисправность preflight" 'повреждены правила NAT/MSS'
+printf 'Z2K_CATEGORY_YOUTUBE=0\n' >> "$T/config"
+run_diag
+assert_out "когда YouTube выключен, правила не требуются" 'NAT/MSS=disabled'
+
 # A queue rule without a hook jump is present but unreachable.
 sed 's/jump prenat;/comment "jump prenat removed";/' "$T/ruleset" > "$T/ruleset.new"
 mv "$T/ruleset.new" "$T/ruleset"

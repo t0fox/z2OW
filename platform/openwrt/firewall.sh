@@ -176,7 +176,12 @@ z2k_ow_fw_event() {
     [ "$_settle" -le 5 ] 2>/dev/null || _settle=5
     [ "${INIT_APPLY_FW:-1}" = 1 ] || return 0
     [ ! -f "${Z2K_RUN:-/tmp/z2k/runtime}/stopping" ] || return 0
-    [ -f "${Z2K_CORE_READY:-${Z2K_RUN:-/tmp/z2k/runtime}/core-ready}" ] || return 0
+    # После неудачного применения ready снят. Повторяем только незавершённое
+    # восстановление, пока очередь всё ещё принадлежит работающему nfqws2.
+    if [ ! -f "${Z2K_CORE_READY:-$_run/core-ready}" ]; then
+        [ "$_event" = check ] && [ -f "$_pending" ] && [ ! -e "$_run/starting" ] || return 0
+        z2k_ow_nfqws_consumer_ready || return 0
+    fi
     mkdir -p "$_run" 2>/dev/null || return 1
     : > "$_pending" || return 1
 
@@ -186,7 +191,9 @@ z2k_ow_fw_event() {
             return 0
         fi
         if [ "$_initial" = 0 ] && [ "$_attempts" = 0 ]; then
-            z2k_ow_fw_verify >/dev/null 2>&1 && _initial=1 || _initial=2
+            z2k_ow_fw_verify >/dev/null 2>&1 && _initial=1 || {
+                if [ "$?" = 2 ]; then _initial=3; else _initial=2; fi
+            }
         fi
         while [ "$_attempts" -lt "$_max" ]; do
             rm -f "$_pending"
@@ -218,10 +225,15 @@ z2k_ow_fw_event() {
 
     if [ "$_final" = 0 ]; then
         if [ "$_initial" != 1 ] && [ "$_recovered" = 1 ]; then
-            logger -t z2k-fw4 "firewall event $_event recovered NFQUEUE state after $_attempts attempt(s)" 2>/dev/null || true
+            if [ "$_initial" = 3 ]; then
+                logger -t z2k-fw4 "восстановлены правила preflight после события $_event" 2>/dev/null || true
+            else
+                logger -t z2k-fw4 "firewall event $_event recovered NFQUEUE state after $_attempts attempt(s)" 2>/dev/null || true
+            fi
         fi
         return 0
     fi
+    [ -e "$_run/stopping" ] || : > "$_pending"
     logger -t z2k-fw4 "firewall event $_event could not verify NFQUEUE state after $_attempts attempt(s)" 2>/dev/null || true
     return 1
 }
@@ -345,21 +357,22 @@ z2k_ow_fw_check() {
         rm -f "$_ready" 2>/dev/null
         return 0
     }
-    z2k_ow_fw_verify >/dev/null 2>&1 && {
+    local _state=0
+    z2k_ow_fw_verify >/dev/null 2>&1 || _state=$?
+    # Не сбрасываем счётчики и наборы zapret2 при потере только NAT/MSS.
+    if [ "$_state" != 0 ]; then
+        case "$_state" in
+            2) z2k_ow_preflight_apply ;;
+            *) z2k_ow_fw_apply ;;
+        esac >/dev/null 2>&1 && z2k_ow_fw_verify >/dev/null 2>&1 && _state=0
+    fi
+    if [ "$_state" = 0 ]; then
         if command -v z2k_ow_customd_runtime_ready >/dev/null 2>&1; then
             z2k_ow_customd_runtime_ready || { rm -f "$_ready" 2>/dev/null; return 0; }
         fi
         : > "$_ready" 2>/dev/null
         return 0
-    }
-    z2k_ow_fw_apply >/dev/null 2>&1 || return 0
-    z2k_ow_fw_verify >/dev/null 2>&1 && {
-        if command -v z2k_ow_customd_runtime_ready >/dev/null 2>&1; then
-            z2k_ow_customd_runtime_ready || { rm -f "$_ready" 2>/dev/null; return 0; }
-        fi
-        : > "$_ready" 2>/dev/null
-        return 0
-    }
+    fi
     rm -f "$_ready" 2>/dev/null
     echo "z2k-openwrt: fw_check: инварианты не сошлись после re-apply — ready снят (degraded)" >&2
     return 0
@@ -385,11 +398,9 @@ z2k_ow_fw_verify() {
     [ "$_disable_ipv6" = 1 ] || _disable_ipv6=0
     command -v nft >/dev/null 2>&1 || {
         echo "z2k-openwrt: fw_verify: нет nft" >&2; return 1; }
-    for _s in nozapret; do
-        nft list set inet "$_tab" "$_s" >/dev/null 2>&1 || {
-            echo "z2k-openwrt: fw_verify: нет сета $_s (ipsets не созданы?)" >&2
-            return 1; }
-    done
+    nft list set inet "$_tab" nozapret >/dev/null 2>&1 || {
+        echo "z2k-openwrt: fw_verify: нет набора nozapret" >&2
+        return 1; }
     if [ "$_disable_ipv6" != 1 ]; then
         nft list set inet "$_tab" nozapret6 >/dev/null 2>&1 || {
             echo "z2k-openwrt: fw_verify: нет сета nozapret6 (ipsets не созданы?)" >&2
@@ -409,16 +420,42 @@ z2k_ow_fw_verify() {
             echo "z2k-openwrt: fw_verify: нет v6 uplink-сета" >&2
             return 1; }
     fi
+    local _pair _tcp _udp
     for _pair in "postnat_hook postnat" "prenat_hook prenat"; do
         set -- $_pair
-        nft list chain inet "$_tab" "$1" 2>/dev/null | grep -q "jump $2" || {
+        nft list chain inet "$_tab" "$1" 2>/dev/null |
+            sed 's/comment "[^"]*"//g' | grep -qE "jump $2([;[:space:]]|$)" || {
             echo "z2k-openwrt: fw_verify: нет jump $2 в $1 (dataplane недостижим)" >&2
             return 1; }
+        case "$2" in
+            postnat) _tcp=${NFQWS2_TCP_PKT_OUT:-0}; _udp=${NFQWS2_UDP_PKT_OUT:-0} ;;
+            prenat) _tcp=${NFQWS2_TCP_PKT_IN:-0}; _udp=${NFQWS2_UDP_PKT_IN:-0} ;;
+        esac
+        [ -n "${NFQWS2_PORTS_TCP:-}" ] || _tcp=0
+        [ -n "${NFQWS2_PORTS_UDP:-}" ] || _udp=0
+        # DNS и сторонние очереди не доказывают работу профилей TCP/UDP.
         nft list chain inet "$_tab" "$2" 2>/dev/null |
-            grep -qE "(^|[[:space:]])to[[:space:]]$_q([;[:space:]]|$)" || {
-            echo "z2k-openwrt: fw_verify: нет NFQUEUE qnum $_q в $2" >&2
+            awk -v q="$_q" -v tcp="$_tcp" -v udp="$_udp" '
+                BEGIN {RS="[;\n]"}
+                {
+                    gsub(/comment "[^"]*"/, "")
+                    if ($0 !~ ("(^|[[:space:]])queue (flags bypass to |num |to )" q "([[:space:]]|$)")) next
+                    found=1
+                    if (/tcp [ds]port / && !/tcp [ds]port 53 /) t=1
+                    if (/udp [ds]port / && !/udp [ds]port 53 /) u=1
+                }
+                END {exit !(found && (!tcp || t) && (!udp || u))}
+            ' || {
+            echo "z2k-openwrt: fw_verify: неполные правила очереди $_q в $2" >&2
             return 1; }
     done
+    if [ "${Z2K_GV_SERVER_REPLY2:-0}" = 1 ] && [ "${Z2K_CATEGORY_YOUTUBE:-1}" != 0 ]; then
+        if ! command -v z2k_ow_preflight_verify >/dev/null 2>&1; then
+            . "${Z2K_ADAPTER_DIR:-${Z2K_ROOT:-/usr/lib/z2k}/platform/openwrt}/preflight.sh" || return 1
+        fi
+        # Код 2 выделяет повреждение отдельной таблицы при исправной очереди.
+        z2k_ow_preflight_verify || return 2
+    fi
     return 0
 }
 

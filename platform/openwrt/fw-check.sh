@@ -15,5 +15,9 @@ export PATH="/usr/sbin:/sbin:$PATH"
 . "$Z2K_ROOT/platform/openwrt/firewall.sh" || exit 0
 
 [ "${1:-check}" = "check" ] || { echo "usage: fw-check.sh [check]" >&2; exit 1; }
+# В окружении cron нет настроек procd. Читаем те же параметры, что и при reload.
+[ -s "$Z2K_CONFIG" ] || exit 0
+# shellcheck disable=SC1090
+. "$Z2K_CONFIG" || exit 1
 z2k_ow_fw_event check
 exit $?

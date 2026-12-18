@@ -136,12 +136,58 @@ _ow_diag_fw4_recovery() {
     fi
 }
 
+# Диагностика не исполняет конфиг и не меняет правила. Читаем только
+# параметры, влияющие на проверку очередей и таблицы preflight.
+_ow_diag_fw_settings() {
+    local key val
+    [ -r "$_cfg" ] || return 0
+    while IFS='=' read -r key val; do
+        case "$key" in
+            Z2K_GV_SERVER_REPLY2|Z2K_CATEGORY_YOUTUBE|DESYNC_MARK|NFQWS2_PORTS_TCP|NFQWS2_PORTS_UDP|NFQWS2_TCP_PKT_OUT|NFQWS2_TCP_PKT_IN|NFQWS2_UDP_PKT_OUT|NFQWS2_UDP_PKT_IN)
+                val=${val#\"}; val=${val%\"}
+                case "$val" in *[!0-9a-fA-Fx,-]*) continue ;; esac
+                export "$key=$val" ;;
+        esac
+    done < "$_cfg"
+}
+
+_ow_diag_preflight() {
+    local adapter="${Z2K_ROOT:-/usr/lib/z2k}/platform/openwrt" pid
+    _ow_diag_fw_settings
+    ow_pf=disabled
+    ow_pf_profile=disabled
+    ow_pf_dns=disabled
+    [ "${Z2K_GV_SERVER_REPLY2:-0}" = 1 ] && [ "${Z2K_CATEGORY_YOUTUBE:-1}" != 0 ] || return 0
+    ow_pf=failed
+    ow_pf_profile=unavailable
+    ow_pf_dns=failed
+    if [ -r "$adapter/preflight.sh" ]; then
+        . "$adapter/preflight.sh"
+        z2k_ow_preflight_verify && ow_pf=present
+    fi
+    if [ -r "$adapter/gvsub.sh" ]; then
+        . "$adapter/gvsub.sh"
+        z2k_ow_gvsub_verify >/dev/null 2>&1 && ow_pf_dns=present
+    fi
+    pid=$(awk -v q="$1" '$1==q && $2~/^[0-9]+$/ {print $2; exit}' "${Z2K_NFQUEUE_PROC:-/proc/net/netfilter/nfnetlink_queue}" 2>/dev/null)
+    local args="${Z2K_DIAG_PROC_ROOT:-/proc}/$pid/cmdline"
+    if [ -n "$pid" ] && [ -r "$args" ]; then
+        ow_pf_profile=missing
+        tr '\000' '\n' < "$args" | grep -Eq '^--lua-desync=z2k_preflight(:|$)' && ow_pf_profile=present
+    fi
+    return 0
+}
+
 print_health() {
     local issues="" nfq rules warp_on tg_pid
     local _warp_probe _warp_runtime_ready _warp_route_ready _warp_runtime_state _qnum _out_path _in_path
     _add() { issues="$issues  [!] $1
 "; }
     _qnum=$(_ow_diag_qnum)
+    _ow_diag_preflight "$_qnum"
+    [ "$ow_pf" != failed ] || _add "Googlevideo preflight: отсутствуют или повреждены правила NAT/MSS"
+    [ "$ow_pf_profile" != missing ] || _add "Googlevideo preflight: в параметрах работающего nfqws2 нет профиля"
+    [ "$ow_pf_dns" != failed ] || _add "Googlevideo preflight: проверьте очередь DNS и таблицу gvsub"
     _out_path=$(_ow_diag_fw_path_state postnat_hook postnat "$_qnum")
     _in_path=$(_ow_diag_fw_path_state prenat_hook prenat "$_qnum")
     [ "$_out_path" = reachable ] || _add "NFQUEUE исходящий path $_out_path (postnat_hook → postnat, qnum $_qnum)"
@@ -272,6 +318,7 @@ print_firewall() {
     tgsets=$(nft list ruleset 2>/dev/null | grep -cE 'set z2k_tg_' || true)
     [ -n "$chains" ] || chains=0
     . "${Z2K_ROOT:-/usr/lib/z2k}/platform/openwrt/firewall.sh" 2>/dev/null || true
+    _ow_diag_preflight "$qnum"
     static_contract=failed
     command -v z2k_ow_fw_verify >/dev/null 2>&1 && QNUM="$qnum" z2k_ow_fw_verify >/dev/null 2>&1 && static_contract=proven
     printf '\n=== firewall (nftables) ===\n'
@@ -280,6 +327,7 @@ print_firewall() {
     printf 'OUT path           : %s (postnat_hook → postnat)\n' "$out_path"
     printf 'IN path            : %s (prenat_hook → prenat)\n' "$in_path"
     printf 'static contract    : %s (z2k_ow_fw_verify)\n' "$static_contract"
+    printf 'Googlevideo preflight: NAT/MSS=%s профиль=%s gvsub=%s\n' "$ow_pf" "$ow_pf_profile" "$ow_pf_dns"
     printf 'queue %s consumer: %s\n' "$qnum" "$qcons"
     printf 'счётчики правил:\n'
     printf '  NFQUEUE OUT packets=%s bytes=%s\n' "$(printf '%s\n' "$out_stats" | awk '{print $2}')" "$(printf '%s\n' "$out_stats" | awk '{print $3}')"

@@ -15,6 +15,17 @@ export PATH="$T/bin:/usr/bin:/bin"
 cat > "$T/bin/nft" <<'EOF'
 #!/bin/sh
 echo "nft:$*" >> "$CALLS"
+if [ "$*" = "list table inet z2k_preflight" ]; then
+    [ -s "$DIRTY/preflight" ] || exit 1
+    cat "$DIRTY/preflight"
+    exit 0
+fi
+if [ "$*" = "-f -" ]; then
+    cat > "$DIRTY/batch"
+    [ ! -f "$DIRTY/fail-nft" ] || exit 1
+    cp "$DIRTY/intact" "$DIRTY/preflight"
+    exit $?
+fi
 if [ "$1" = "list" ] && [ "$2" = "set" ]; then
     if [ "${MOCK_DISABLE_IPV6:-0}" = 1 ]; then
         case "$5" in nozapret6|wanif6) exit 1 ;; esac
@@ -40,7 +51,9 @@ if [ "$1" = "list" ] && [ "$2" = "chain" ]; then
             fi
             ;;
         postnat|prenat)
-            if [ -f "$DIRTY/wrong-qnum" ] && [ "$_c" = prenat ]; then
+            if [ -f "$DIRTY/queues" ]; then
+                cat "$DIRTY/queues"
+            elif [ -f "$DIRTY/wrong-qnum" ] && [ "$_c" = prenat ]; then
                 echo 'queue flags bypass to 2000'
             else
                 echo 'queue flags bypass to 200'
@@ -132,5 +145,56 @@ assert_eq "config DISABLE_IPV6=1 accepts a healthy IPv4-only dataplane" "0" "$?"
 grep -qE '^nft:list set inet zapret2 (nozapret6|wanif6)$' "$T/calls" \
     && _t_bad "IPv6 disabled still queried v6 sets" || _t_ok
 unset DISABLE_IPV6 MOCK_DISABLE_IPV6
+
+# Остались DNS и посторонняя очередь с похожим номером.
+NFQWS2_PORTS_TCP=443 NFQWS2_PORTS_UDP=443
+NFQWS2_TCP_PKT_OUT=8 NFQWS2_TCP_PKT_IN=8 NFQWS2_UDP_PKT_OUT=8 NFQWS2_UDP_PKT_IN=8
+printf '%s\n' 'udp sport 53 queue flags bypass to 210' 'tcp sport 443 queue num 2000 bypass' > "$T/queues"
+z2k_ow_fw_verify >/dev/null 2>&1 && _t_bad "чужие очереди приняты за основные" || _t_ok
+echo 'udp dport 443 queue num 200 bypass' >> "$T/queues"
+z2k_ow_fw_verify >/dev/null 2>&1 && _t_bad "пропажа TCP не замечена" || _t_ok
+echo 'tcp dport 443 counter packets 12 bytes 1200 queue flags bypass to 200' >> "$T/queues"
+z2k_ow_fw_verify >/dev/null 2>&1 && _t_ok || _t_bad "исправные очереди отклонены"
+
+# Подмена затрагивает только nft. Используем настоящие проверку и сборку таблицы.
+cat > "$T/intact" <<'EOF'
+table inet z2k_preflight {
+    chain postrouting {
+        type nat hook postrouting priority srcnat - 1; policy accept;
+        meta nfproto ipv4 meta mark & 0x40000000 == 0x40000000 tcp dport 443 masquerade comment "z2k-openwrt: googlevideo preflight"
+    }
+    chain forward {
+        type filter hook forward priority mangle; policy accept;
+        ct direction reply tcp sport 443 tcp flags & (syn | rst) == syn tcp option maxseg size set rt mtu comment "z2k-openwrt: inbound HTTPS MSS"
+    }
+}
+EOF
+Z2K_GV_SERVER_REPLY2=1 Z2K_CATEGORY_YOUTUBE=1
+sed 's/0x40000000/0x10000000/g' "$T/intact" > "$T/preflight"
+z2k_ow_fw_verify >/dev/null 2>&1
+assert_eq "неверная метка NAT требует локального восстановления" 2 "$?"
+DESYNC_MARK=0x10000000 z2k_ow_fw_verify >/dev/null 2>&1 && _t_ok || _t_bad "пользовательская метка отклонена"
+for _lost in "meta nfproto" "masquerade" 'maxseg' 'hook forward' 'hook postrouting'; do
+    sed "/$_lost/d" "$T/intact" > "$T/preflight"
+    : > "$T/calls"
+    z2k_ow_fw_check || _t_bad "сбой проверки при потере $_lost"
+    assert_eq "исправлен только preflight при потере $_lost" 1 "$(grep -c '^nft:-f -' "$T/calls")"
+    assert_not_contains "основные правила сохранены" "$T/calls" "fw:apply"
+    [ -f "$T/run/core-ready" ] && _t_ok || _t_bad "готовность не подтверждена"
+done
+: > "$T/calls"
+z2k_ow_fw_check
+assert_not_contains "исправная таблица не пересоздаётся" "$T/calls" 'nft:-f -'
+rm -f "$T/preflight"
+: > "$T/fail-nft"
+z2k_ow_fw_event check 2>/dev/null && _t_bad "ошибка nft не замечена" || _t_ok
+[ ! -f "$T/run/core-ready" ] && _t_ok || _t_bad "при отказе nft осталась готовность"
+rm -f "$T/fail-nft"
+z2k_ow_fw_event check 2>/dev/null || _t_bad "ошибка повторной проверки"
+[ -f "$T/run/core-ready" ] && [ ! -e "$T/run/fw-recovery.pending" ] && _t_ok || _t_bad "повтор не восстановил готовность"
+Z2K_CATEGORY_YOUTUBE=0
+: > "$T/calls"
+z2k_ow_fw_check
+assert_not_contains "выключенная категория не требует таблицы" "$T/calls" "z2k_preflight"
 
 _t_done
