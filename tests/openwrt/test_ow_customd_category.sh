@@ -48,4 +48,23 @@ if grep -qE 'insert rule|add rule' "$tmp/nft.calls"; then
     echo 'FAIL: disabled voice category installed NFQUEUE guards' >&2
     exit 1
 fi
-echo 'SUITE[ow-customd-category]: pass=6 fail=0'
+# Настоящий штатный профиль и включение без повторной генерации конфига.
+chmod +x "$tmp/custom.d/50-stun4all"
+Z2K_CATEGORY_DISCORD_VOICE=1
+Z2K_EXTRA_STRATEGIES_RUNTIME=$tmp
+eval "$(sed -n '/^Z2K_VOICE_PORTS=/p; /^    discord_udp="--filter-udp=/,/^$/p' "$ROOT/lib/config_official.sh")"
+NFQWS2_OPT=$discord_udp
+DISABLE_CUSTOM=1
+z2k_ow_voice_custom_owner
+[ "$NFQWS2_OPT" = "$discord_udp" ]
+DISABLE_CUSTOM=0
+z2k_ow_voice_custom_owner
+[ "$NFQWS2_OPT" = "$(printf '%s' "$discord_udp" | sed 's/--filter-l7=discord,stun /--filter-l7=discord /')" ]
+printf '%s\n' "$discord_udp" > "$tmp/discord_udp.txt"
+NFQWS2_OPT=$discord_udp
+z2k_ow_voice_custom_owner
+[ "$NFQWS2_OPT" = "$discord_udp" ]
+rm "$tmp/discord_udp.txt" "$tmp/custom.d/50-stun4all"
+z2k_ow_voice_custom_owner
+[ "$NFQWS2_OPT" = "$discord_udp" ]
+echo 'SUITE[ow-customd-category]: pass=10 fail=0'

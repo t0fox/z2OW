@@ -17,6 +17,22 @@ Z2K_CUSTOM_NFQWS2_D_DISCORD="${Z2K_CUSTOM_NFQWS2_D_DISCORD:-2000}"
 Z2K_CUSTOM_NFQWS2_D_STUN="${Z2K_CUSTOM_NFQWS2_D_STUN:-2001}"
 export Z2K_CUSTOM_DIR Z2K_CUSTOM_PID_DIR Z2K_CUSTOM_NFQWS2
 
+# Переключение custom.d не перегенерирует конфиг. На старте исключаем
+# STUN из штатного пула, если его обрабатывает отдельная очередь 50-stun4all.
+z2k_ow_voice_custom_owner() {
+    [ "${DISABLE_CUSTOM:-1}" = 0 ] && [ "${Z2K_CATEGORY_DISCORD_VOICE:-1}" != 0 ] || return 0
+    [ -x "$Z2K_CUSTOM_DIR/50-stun4all" ] || return 0
+    case "${NFQWS2_OPT:-}" in
+        *--lua-desync=z2k_voice_fake:*) ;;
+        *) return 0 ;;
+    esac
+    local _custom="${Z2K_EXTRA_STRATEGIES_RUNTIME:-${Z2K_USER_LISTS:-/etc/z2k/user-lists}/custom-strategies}/discord_udp.txt"
+    if grep -qvE '^[[:space:]]*(#|$)' "$_custom" 2>/dev/null; then return 0; fi
+    NFQWS2_OPT=$(printf '%s\n' "$NFQWS2_OPT" | sed '
+        /key=discord_udp:.*--lua-desync=z2k_voice_fake:/s/--filter-l7=discord,stun /--filter-l7=discord /
+    ')
+}
+
 # r-86.4 gates the bundled voice helpers by category while leaving user
 # custom.d scripts available. Keep the stock runner's ordering, source, and
 # function dispatch semantics; only skip the two bundled voice scripts.

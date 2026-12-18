@@ -41,6 +41,10 @@ case "$_version" in *"v1.0.9-z2k-r0"*) _t_ok ;; *) _t_bad "движок сооб
     && grep -q 'command line parameters verified' "$TMP/dry-run" \
     && _t_ok || _t_bad "pinned engine accepts a TLS profile in dry-run mode"
 
+# Проверяем новый голосовой профиль на движке из закреплённого архива.
+# У тестового процесса нет прав на смену пользователя.
+tar -xzf "$ARCHIVE" -C "$TMP" "$_root/lua" || exit 1
+ln -s "$TMP/$_root" "$TMP/runtime" || exit 1
 # OpenWrt keeps zapret2's default TLS reassembly enabled in the argv adapter.
 (
     . "$ROOT/platform/openwrt/paths.sh" || exit 1
@@ -54,5 +58,16 @@ if grep -q -- '--reasm-disable' "$TMP/optbase"; then
 else
     _t_ok
 fi
+
+_base=$(sed 's/^--user=[^ ]* //' "$TMP/optbase")
+eval "$(sed -n '/^Z2K_VOICE_PORTS=/p; /^    discord_udp="--filter-udp=/,/^$/p' "$ROOT/lib/config_official.sh")"
+case "$discord_udp" in
+    *--lua-desync=z2k_voice_fake:*) _t_ok ;;
+    *) _t_bad "в профиле нет голосовой стратегии" ;;
+esac
+# shellcheck disable=SC2086
+"$TMP/nfqws2" --dry-run --qnum=200 $_base $discord_udp > "$TMP/voice" 2>&1 &&
+    grep -q 'command line parameters verified' "$TMP/voice" &&
+    _t_ok || { cat "$TMP/voice" >&2; _t_bad "движок не принял голосовой профиль"; }
 
 _t_done

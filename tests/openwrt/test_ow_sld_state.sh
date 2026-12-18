@@ -135,7 +135,9 @@ assert_contains "устаревшая копия не меняет основн�
 
 export Z2K_EXTRA_STRATEGIES_RUNTIME="$T/custom"
 mkdir -p "$Z2K_EXTRA_STRATEGIES_RUNTIME"
-export NFQWS2_OPT='--lua-desync=circular:key=discord_udp:hostkey=z2k_nohost_key --lua-desync=fake:blob=stun:repeats=3:strategy=3 --lua-desync=udplen:increment=32:min=1200:max=1300:strategy=5 --new'
+# Применяем миграцию к актуальному голосовому пулу из генератора.
+eval "$(sed -n '/^Z2K_VOICE_PORTS=/p; /^    discord_udp="--filter-udp=/,/^$/p' "$REPO/lib/config_official.sh")"
+export NFQWS2_OPT="$discord_udp --new"
 printf 'discord_udp\tnohost\t11\t8\tfrozen\nquic\trr1.googlevideo.com|4\t2\t11\tauto\n' > "$STATE_FILE"
 printf 'discord_udp\tvoice.test|6\t7\t5\tfrozen\nquic\trr2.googlevideo.com|4\t3\t12\tauto\n' > "$_fallback"
 printf -- '--filter-udp=1400\n' > "$Z2K_EXTRA_STRATEGIES_RUNTIME/discord_udp.txt"

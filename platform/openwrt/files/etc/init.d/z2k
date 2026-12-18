@@ -367,6 +367,9 @@ _z2k_ow_start_service_impl() {
         fi
     fi
 
+    if command -v z2k_ow_voice_custom_owner >/dev/null 2>&1; then
+        z2k_ow_voice_custom_owner || return 1
+    fi
     procd_open_instance "z2k"
     # NFQWS2_OPT многострочный: ненумерованное раскрытие режет его на argv
     # ровно как do_nfqws/run_nfqws в S99zapret2.new и init.d/openwrt/zapret2.
