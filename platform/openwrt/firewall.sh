@@ -370,6 +370,14 @@ z2k_ow_fw_check() {
         if command -v z2k_ow_customd_runtime_ready >/dev/null 2>&1; then
             z2k_ow_customd_runtime_ready || { rm -f "$_ready" 2>/dev/null; return 0; }
         fi
+        # Сбой очереди наблюдения отдельно виден в диагностике. Основной
+        # обработчик продолжает работать при недоступности DNS-наблюдателя.
+        if [ "${Z2K_GV_SERVER_REPLY2:-0}" = 1 ] && [ "${Z2K_CATEGORY_YOUTUBE:-1}" != 0 ]; then
+            (
+                _gv="${Z2K_ADAPTER_DIR:-${Z2K_ROOT:-/usr/lib/z2k}/platform/openwrt}/gvsub.sh"
+                [ -r "$_gv" ] && . "$_gv" && z2k_ow_gvsub_reconcile
+            ) >/dev/null 2>&1 || true
+        fi
         : > "$_ready" 2>/dev/null
         return 0
     fi

@@ -32,6 +32,10 @@ z2k_ow_gvsub_rules() {
         case "$_dev" in ''|*[!a-zA-Z0-9_.:-]*) continue ;; esac
         _devices="${_devices:+$_devices, }\"$_dev\""
     done
+    # При временной недоступности netifd сохраняем прежние привязки.
+    if [ -z "$_devices" ]; then
+        nft list table inet "$Z2K_GVSUB_TABLE" >/dev/null 2>&1 && return 0
+    fi
     [ "${DISABLE_IPV6:-0}" != 1 ] || _family="meta nfproto ipv4"
     nft list table inet "$Z2K_GVSUB_TABLE" >/dev/null 2>&1 && _replace=1
     {
@@ -48,6 +52,34 @@ z2k_ow_gvsub_rules() {
                 "$Z2K_GVSUB_TABLE" "$_devices" "$_family" "$Z2K_GVSUB_QUEUE"
         fi
     } | nft -f -
+}
+
+# Наличие таблицы само по себе ничего не говорит о доставке ответов DNS.
+z2k_ow_gvsub_rules_ready() {
+    nft list table inet "$Z2K_GVSUB_TABLE" 2>/dev/null | awk -v q="$Z2K_GVSUB_QUEUE" '
+        $1=="chain" {chain=$2}
+        chain=="dns" && /type filter hook output / {out=1}
+        chain=="forward" && /type filter hook forward / {fwd=1}
+        /oifname / && /udp sport 53 / && /bypass/ &&
+            $0 ~ ("queue (flags bypass )?(num |to )?" q "([^[:digit:]]|$)") {
+            if (chain=="dns") dns=1
+            if (chain=="forward" && /ct direction reply/) reply=1
+        }
+        END {exit !(out && fwd && dns && reply)}
+    '
+}
+
+# Проверяем отдельно от стартовой проверки nfqws2, уже после запуска procd.
+z2k_ow_gvsub_reconcile() {
+    z2k_ow_gvsub_wanted || return 0
+    z2k_ow_gvsub_running || return 0
+    z2k_ow_gvsub_rules_ready && return 0
+    if z2k_ow_gvsub_rules && z2k_ow_gvsub_rules_ready; then
+        logger -t z2k-fw4 "восстановлены правила DNS gvsub для очереди $Z2K_GVSUB_QUEUE" || true
+    else
+        logger -t z2k-fw4 "правила DNS gvsub не восстановлены, повтор при следующей проверке" || true
+        return 1
+    fi
 }
 
 _z2k_ow_gvsub_owner_ready() {

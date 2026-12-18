@@ -66,4 +66,45 @@ assert_contains "procd передаёт общий config и собственн�
     "-config=$Z2K_CONFIG -ipfile=$Z2K_GVSUB_IPS"
 
 
+# После сброса fw4 таблица может остаться без одного из путей.
+cat > "$T/expected" <<'NFT'
+table inet z2k_gvsub {
+    chain dns {
+        type filter hook output priority mangle; policy accept;
+        oifname "br-home" udp sport 53 @th,80,16 & 0x8000 != 0 counter packets 10 bytes 100 queue flags bypass to 210
+    }
+    chain forward {
+        type filter hook forward priority mangle; policy accept;
+        oifname "br-home" ct direction reply ct state established udp sport 53 @th,80,16 & 0x8000 != 0 counter queue num 210 bypass
+    }
+}
+NFT
+nft() {
+    case "$*" in
+        'list table inet z2k_gvsub') cat "$T/table" ;;
+        '-f -') cat >> "$T/repaired"; cp "$T/expected" "$T/table" ;;
+        *) echo "$*" >> "$T/foreign"; return 1 ;;
+    esac
+}
+logger() { echo "$*" >> "$T/events"; }
+printf '%s\n' "$$" > "$Z2K_GVSUB_PID"
+printf '210 %s\n' "$$" > "$Z2K_NFQUEUE_PROC"
+cp "$T/expected" "$T/table"
+z2k_ow_gvsub_reconcile && [ ! -e "$T/repaired" ] && _t_ok || _t_bad 'исправные правила не меняются'
+for _missing in 'ct direction' 'hook output' 'hook forward' 'queue flags'; do
+    sed "/$_missing/d" "$T/expected" > "$T/table"
+    : > "$T/repaired"
+    z2k_ow_gvsub_reconcile && _t_ok || _t_bad "повторная проверка после потери $_missing"
+    assert_contains "восстановлена только таблица gvsub при потере $_missing" "$T/repaired" "add table inet z2k_gvsub"
+done
+sed 's/to 210$/to 2100/' "$T/expected" > "$T/table"
+z2k_ow_gvsub_rules_ready && _t_bad 'принята очередь с похожим номером' || _t_ok
+: > "$T/repaired"
+OPENWRT_LAN=unknown z2k_ow_gvsub_reconcile && _t_bad 'потерянный LAN принят за восстановление' || _t_ok
+[ ! -s "$T/repaired" ] && _t_ok || _t_bad 'при сбое netifd прежняя таблица заменена пустой'
+printf '210 1\n' > "$Z2K_NFQUEUE_PROC"
+z2k_ow_gvsub_reconcile
+[ ! -s "$T/repaired" ] && _t_ok || _t_bad 'попытка восстановления при чужой очереди'
+[ ! -e "$T/foreign" ] && _t_ok || _t_bad 'изменены посторонние таблицы'
+
 _t_done
