@@ -245,7 +245,7 @@ z2ow diag --report > /tmp/z2ow-diag.txt
 
 **Скопируйте отчёт с роутера до перезагрузки.** Файлы в `/tmp` хранятся в оперативной памяти.
 
-Ссылка «Чат в Telegram» в панели ведёт в [сообщество z2k](https://t.me/zapret2keenetic). Для вопросов по OpenWrt у z2ow есть свой [трекер](https://github.com/t0fox/z2ow/issues).
+Вопросы по R2O и Z2OW можно задать в [общем чате Telegram](https://t.me/+3Z_PN28BdjJhNzBi). Ссылка «Чат в Telegram» в боковом меню панели ведёт туда же. Об ошибках в Z2OW сообщайте в [GitHub Issues](https://github.com/t0fox/z2ow/issues).
 
 <a name="командная-строка"></a>
 

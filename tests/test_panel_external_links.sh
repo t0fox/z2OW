@@ -17,10 +17,11 @@ for f in "$H" "$C" "$T" "$R"; do
 done
 
 GH="https://github.com/t0fox/z2ow"
-TG="https://t.me/zapret2keenetic"
+TG="https://t.me/+3Z_PN28BdjJhNzBi"
 
 eq "sidebar GitHub points to z2ow" "1" "$(grep -c "href=\"$GH\"" "$H")"
-eq "sidebar retains the Telegram link" "1" "$(grep -c "href=\"$TG\"" "$H")"
+eq "sidebar retains the Telegram link" "1" "$(grep -Fc "href=\"$TG\"" "$H")"
+eq "README ведёт в тот же чат Telegram, что и панель" "1" "$(grep -Fc "($TG)" "$R")"
 eq "repository address is present in README" "yes" \
     "$(grep -q "$GH" "$R" && echo yes || echo no)"
 
@@ -51,7 +52,7 @@ eq "footer remains pinned to menu bottom" "1" \
 
 # No remotely hosted files: the panel works offline; links navigate only on click.
 _remote=$(grep -oE '(src|href)="https?://[^\"]+"' "$H" \
-    | grep -vE "^href=\"$GH\"$|^href=\"$TG\"$" | head -5)
+    | grep -Fvx -e "href=\"$GH\"" -e "href=\"$TG\"" | head -5)
 if [ -z "$_remote" ]; then
     ok "panel embeds no externally hosted files"
 else
